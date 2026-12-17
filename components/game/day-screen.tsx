@@ -173,7 +173,7 @@ export function DayScreen({
         </ol>
       </div>
 
-      <div className={`gx-scene ${toast?.kind === "mistake" ? "gx-shake" : ""}`} key={toast?.kind === "mistake" ? toast.seq : "scene"}>
+      <div className={`gx-scene ${toast?.kind === "mistake" ? "gx-shake" : ""}`}>
         <div className="gx-awning" />
         <div className="gx-path" />
         <div className="gx-fence left-0 w-[24%]" style={{ top: 96 }} />
