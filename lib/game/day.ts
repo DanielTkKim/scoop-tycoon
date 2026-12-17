@@ -34,6 +34,7 @@ export type DayState = {
   startReputation: number;
   reputation: number;
   seed: number;
+  drainScale: number;
   done: boolean;
   event: DayEvent | null;
 };
@@ -64,6 +65,7 @@ export function createDay(input: {
   price: number;
   reputation: number;
   seed: number;
+  drainScale?: number;
 }): DayState {
   return {
     time: DAY_SECONDS,
@@ -81,6 +83,7 @@ export function createDay(input: {
     startReputation: input.reputation,
     reputation: input.reputation,
     seed: input.seed,
+    drainScale: input.drainScale ?? 1,
     done: false,
     event: null,
   };
@@ -125,7 +128,7 @@ export function tickDay(state: DayState, dt: number): DayState {
   const frontId = s.queue[0]?.id;
   const drained = s.queue.map((c, i) => ({
     ...c,
-    patience: c.patience - (i === 0 ? FRONT_DRAIN : QUEUE_DRAIN) * dt,
+    patience: c.patience - (i === 0 ? FRONT_DRAIN : QUEUE_DRAIN) * s.drainScale * dt,
   }));
   const left = drained.filter((c) => c.patience <= 1e-9);
   if (left.length > 0) {

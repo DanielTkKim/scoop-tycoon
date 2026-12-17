@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 
+import { drainScale } from "./progress";
 import { averageQuality, dayPlan, rollTaste, tasteRange } from "./taste";
 
 describe("맛 점수", () => {
@@ -47,5 +48,24 @@ describe("하루 계획", () => {
       expect(after.guests).toBeGreaterThanOrEqual(before.guests);
       expect(after.price).toBeGreaterThanOrEqual(before.price);
     }
+  });
+});
+
+describe("날짜별 난이도", () => {
+  test("같은 맛 점수에서 N일차는 1일차보다 손님이 N-1명 많고 가격은 같다", () => {
+    expect(dayPlan(78, 1)).toEqual({ guests: 14, price: 1580 });
+    expect(dayPlan(78, 2)).toEqual({ guests: 15, price: 1580 });
+    expect(dayPlan(78, 5)).toEqual({ guests: 18, price: 1580 });
+  });
+
+  test("날짜를 주지 않으면 1일차로 본다", () => {
+    expect(dayPlan(78)).toEqual(dayPlan(78, 1));
+  });
+
+  test("인내심이 닳는 속도는 1일차 1배에서 날마다 0.1배씩 빨라진다", () => {
+    expect(drainScale(1)).toBe(1);
+    expect(drainScale(2)).toBeCloseTo(1.1, 5);
+    expect(drainScale(3)).toBeCloseTo(1.2, 5);
+    expect(drainScale(11)).toBeCloseTo(2, 5);
   });
 });

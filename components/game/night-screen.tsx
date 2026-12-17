@@ -12,9 +12,15 @@ const STARS = ["★☆☆", "★★☆", "★★★"];
 export function NightScreen({
   onStartDay,
   rng = Math.random,
+  day = 1,
+  money = 0,
+  reputation = START_REPUTATION,
 }: {
   onStartDay: (score: number) => void;
   rng?: () => number;
+  day?: number;
+  money?: number;
+  reputation?: number;
 }) {
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [score, setScore] = useState<number | null>(null);
@@ -22,7 +28,7 @@ export function NightScreen({
   const qualities = INGREDIENT_GROUPS.flatMap((g) => (g.id in picks ? [g.items[picks[g.id]].quality] : []));
   const ready = qualities.length === INGREDIENT_GROUPS.length;
   const average = ready ? averageQuality(qualities) : 0;
-  const plan = score === null ? null : dayPlan(score);
+  const plan = score === null ? null : dayPlan(score, day);
 
   let hint = "재료를 3가지 모두 고르세요. 재료 품질이 높을수록 높은 맛 점수가 나올 확률이 커져요.";
   if (score !== null) {
@@ -35,9 +41,12 @@ export function NightScreen({
   return (
     <section className="flex flex-col gap-3" aria-labelledby="night-title">
       <div className="gx-panel flex justify-between gap-2 px-2.5 py-2 text-[13px] font-bold">
-        <span>🌙 1일차 밤</span>
+        <span>🌙 {day}일차 밤</span>
         <span>
-          명성 <b className="text-(--gx-green)">{START_REPUTATION}%</b>
+          누적 <output aria-label="누적 금액">{money.toLocaleString("ko-KR")}원</output>
+        </span>
+        <span>
+          명성 <output aria-label="명성" className="font-bold text-(--gx-green)">{reputation}%</output>
         </span>
       </div>
       <h2 id="night-title" className="text-lg font-extrabold [text-shadow:2px_2px_0_#fff6dc]">

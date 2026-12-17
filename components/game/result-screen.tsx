@@ -7,10 +7,16 @@ export function ResultScreen({
   taste,
   summary,
   onRestart,
+  onNextDay,
+  day = 1,
+  totalMoney = summary.money,
 }: {
   taste: number;
   summary: DaySummary;
   onRestart: () => void;
+  onNextDay?: () => void;
+  day?: number;
+  totalMoney?: number;
 }) {
   const delta = summary.reputationTo - summary.reputationFrom;
   const rows: [string, string, string?][] = [
@@ -18,12 +24,13 @@ export function ResultScreen({
     ["전달 성공", `${summary.served}명`],
     ["놓친 손님", `${summary.missed}명`],
     ["주문 실수", `${summary.mistakes}회`],
+    ["누적 금액", `${totalMoney.toLocaleString("ko-KR")}원`],
   ];
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="result-title">
       <div className="gx-panel flex justify-between gap-2 px-2.5 py-2 text-[13px] font-bold">
-        <span>🌙 1일차 마감</span>
+        <span>🌙 {day}일차 마감</span>
         <span>
           맛 <b className="text-(--gx-gold-text)">{taste}%</b>
         </span>
@@ -57,10 +64,20 @@ export function ResultScreen({
         </p>
       </div>
 
+      {onNextDay && (
+        <Button
+          type="button"
+          onClick={onNextDay}
+          className="h-12 border-[3px] border-(--gx-shadow) bg-(--gx-gold) text-[15px] font-extrabold text-foreground shadow-[3px_3px_0_var(--gx-shadow)] hover:bg-(--gx-gold)/90"
+        >
+          다음 날로 ({day + 1}일차)
+        </Button>
+      )}
       <Button
         type="button"
+        variant="secondary"
         onClick={onRestart}
-        className="h-12 border-[3px] border-(--gx-shadow) bg-(--gx-gold) text-[15px] font-extrabold text-foreground shadow-[3px_3px_0_var(--gx-shadow)] hover:bg-(--gx-gold)/90"
+        className="h-11 border-[3px] border-border text-sm font-extrabold shadow-[3px_3px_0_var(--gx-shadow)]"
       >
         처음부터 다시
       </Button>

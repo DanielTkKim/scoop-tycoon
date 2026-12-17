@@ -65,6 +65,16 @@ describe("하루 진행", () => {
     expect(s.queue[1].patience).toBeCloseTo(91, 5);
   });
 
+  test("인내심 닳는 속도 배율을 주면 앞·뒤 손님 모두 그만큼 빨리 닳는다", () => {
+    const start = createDay({ guests: 3, price: 1000, reputation: 70, seed: 7, drainScale: 1.5 });
+    const s = tickDay(
+      { ...start, time: 30, spawned: 3, queue: [customer(1, [1, 0, 0]), customer(2, [0, 1, 0])] },
+      1,
+    );
+    expect(s.queue[0].patience).toBeCloseTo(79, 5);
+    expect(s.queue[1].patience).toBeCloseTo(86.5, 5);
+  });
+
   test("영업 시간이 끝나면 새 손님이 오지 않는다", () => {
     const s = tickDay(
       { ...base(), time: 0.05, spawned: 0, queue: [] },

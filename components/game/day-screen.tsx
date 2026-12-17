@@ -16,6 +16,7 @@ import {
   type DaySummary,
 } from "@/lib/game/day";
 import { FLAVORS, type FlavorIndex } from "@/lib/game/flavors";
+import { drainScale } from "@/lib/game/progress";
 import { dayPlan } from "@/lib/game/taste";
 import {
   BushSprite,
@@ -71,17 +72,22 @@ export function DayScreen({
   taste,
   seed,
   onFinish,
+  day = 1,
+  reputation = START_REPUTATION,
 }: {
   taste: number;
   seed?: number;
   onFinish: (summary: DaySummary) => void;
+  day?: number;
+  reputation?: number;
 }) {
   const [state, dispatch] = useReducer(reducer, undefined, () => {
-    const plan = dayPlan(taste);
+    const plan = dayPlan(taste, day);
     return createDay({
       guests: plan.guests,
       price: plan.price,
-      reputation: START_REPUTATION,
+      reputation,
+      drainScale: drainScale(day),
       seed: seed ?? Math.floor(Math.random() * 2 ** 32),
     });
   });
@@ -128,7 +134,7 @@ export function DayScreen({
     <section className="flex flex-col gap-3" aria-label="낮 영업">
       <div className="gx-panel flex justify-between gap-2 px-2.5 py-2 text-[13px] font-bold">
         <span>
-          ☀ <output aria-label="남은 시간">{Math.ceil(state.time)}</output>초
+          ☀ {day}일차 · <output aria-label="남은 시간">{Math.ceil(state.time)}</output>초
         </span>
         <span>
           번 돈 <output aria-label="번 돈">{state.money.toLocaleString("ko-KR")}원</output>
