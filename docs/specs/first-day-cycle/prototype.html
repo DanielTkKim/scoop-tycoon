@@ -1,0 +1,697 @@
+<!--
+  prototype shell: the review chrome every prototype starts from.
+
+  Keep this comment in the prototype you grow from here: it is the contract,
+  and later turns work from that file rather than from this one.
+
+  Contract (extend product screens; keep the review shell):
+  - Product:  .sh-stage contains only end-user product UI. Keep review notes,
+               rationale, instructions, and approval controls in conversation.
+  - Screens:  <section data-screen="slug" data-title="Label"> inside .sh-stage.
+               The selector, arrow keys, and #hash routing build themselves.
+               Use one option per product destination or distinct surface,
+               named by its product role. Keep baselines, variants, comparison
+               labels, steps, indexes, and progress out of names and states.
+               Links may use href="#slug".
+  - States:   "Default" is automatic. A screen declares only representative
+               presets in data-states="Empty,Error". Use natural, screen-specific
+               names. Reserve presets for important multi-step results, forced
+               data or errors, or materially different structure; keep one-click
+               and transient states as interactions. Use data-when="Empty" on
+               preset-only elements. Call prototypeShell.setState("Name") on
+               entry and setState("Default") on exit, including when repeated
+               actions cross a preset condition.
+  - Viewport: "vp (m)" cycles full / 390 / 768. The 390 preset is a
+               fixed-height, internally scrolling phone frame. Start a
+               mobile-first prototype by adding class="sh-vp-390" to <body>
+               (or a bootstrap classList.add before the chrome script runs).
+  - Pinning:  keep in-frame bars (tab bars, CTAs) inside the phone with
+               position: sticky; position: fixed pins to the browser window.
+  - Tokens:   replace the project-tokens block with project tokens copied
+               verbatim. Map differing names to --background, --foreground, and
+               --font afterwards; replace network fonts with a system stack and
+               note that substitution. Without a design system, keep this
+               palette as the finished style. When the project ships dark
+               tokens, copy them under .sh-theme-dark, which the shell sets
+               on both the root element and body, so :root.sh-theme-dark and
+               body.sh-theme-dark work too. A .dark class or a
+               prefers-color-scheme media query copied verbatim would follow
+               the reviewer's system instead of the toggle.
+  - Theme:    the light / dark switch (t) changes the product surface only.
+               It appears only when a .sh-theme-dark rule declares dark tokens,
+               so a prototype without them carries no theme control. Prototypes
+               always load light; the review bar keeps its own dark styling in
+               both themes so it still reads as chrome.
+  - Placeholders: .wf-pic stands in for pictures the prototype has no real
+               files for. Use real text everywhere text belongs.
+
+  - Chrome:   Keep exactly the screen selector, selected-screen state selector,
+               viewport cycle, and theme toggle.
+
+  Self-contained by design: no build, no framework, no network.
+
+  Prototype notes: the game surface is custom UI per docs/decisions/ui-composition.md
+  ("game surfaces may be custom"). The project ships only a neutral shadcn light
+  palette with no game identity, so a bright pixel-art palette (reference: cozy
+  16-bit village look) is used for the game surface; no dark tokens, so no theme
+  toggle. Characters, tubs, cones and scenery are drawn as inline pixel SVG
+  (no image files). The system monospace stack stands in for a pixel font.
+-->
+<meta charset="utf-8">
+<title>스쿱 타이쿤 · 하루 한 판</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* ── tokens: cozy pixel-village palette (project has no game tokens) ── */
+  :root {
+    --background: #7ec850;
+    --surface: #fff6dc;
+    --surface-2: #f3e1b0;
+    --foreground: #4a2c17;
+    --muted: #8a6a4a;
+    --line: #7a4a2a;
+    --shadow: #5a3418;
+    --accent: #e0483f;
+    --accent-2: #3f9e5a;
+    --gold: #f2b632;
+    --danger: #d93a3a;
+    --radius: 0px;
+    --font: ui-monospace, "Cascadia Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  /* ── review chrome (sh-*): keep; extend product styles elsewhere ── */
+  * { box-sizing: border-box }
+  body {
+    margin: 0; padding: 0 0 40px;
+    background: var(--background, #f6f6f6); color: var(--foreground, #3a3a3a);
+    font-family: var(--font, system-ui, sans-serif);
+  }
+  .sh-bar {
+    position: sticky; top: 0; z-index: 999;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 8px 12px; background: #191a1c; color: #d7d7d7;
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .sh-bar b, .sh-control-label { color: #8a8f98; font-weight: 500 }
+  .sh-control { display: inline-flex; gap: 5px; align-items: center }
+  .sh-bar button {
+    border: 1px solid #3a3d42; background: none; color: inherit;
+    font: inherit; padding: 2px 9px; border-radius: 99px; cursor: pointer;
+  }
+  .sh-bar select {
+    width: 170px; border: 1px solid #3a3d42; background: #232428; color: inherit;
+    font: inherit; padding: 3px 28px 3px 9px; border-radius: 7px; cursor: pointer;
+    color-scheme: dark;
+  }
+  #sh-screen { width: 190px }
+  .sh-bar button.on { background: #d7d7d7; color: #191a1c; border-color: #d7d7d7 }
+  .sh-theme { display: inline-flex; border: 1px solid #3a3d42; border-radius: 99px; overflow: hidden }
+  .sh-theme button { border: 0; border-radius: 0; padding: 2px 10px }
+  .sh-spacer { flex: 1 }
+  .sh-stage { max-width: 960px; margin: 0 auto; padding: 12px 16px 0 }
+  [hidden] { display: none !important }
+
+  /* viewport presets */
+  .sh-vp-390 .sh-stage {
+    max-width: 390px; background: var(--background, #f6f6f6);
+    border: 10px solid #191a1c; border-radius: 28px;
+    padding: 16px 12px; height: min(844px, calc(100dvh - 52px));
+    overflow-y: auto; margin-top: 12px;
+  }
+  .sh-vp-768 .sh-stage {
+    max-width: 768px; border: 1px solid #c4c4c4; border-radius: 12px;
+    padding: 16px; margin-top: 12px;
+  }
+
+  /* placeholders */
+  .wf-pic  { border-radius: 4px; background:
+             repeating-linear-gradient(45deg, #e9e9e9, #e9e9e9 6px, #f2f2f2 6px, #f2f2f2 12px) }
+
+  /* ── product: Scoop Tycoon ── */
+  .sh-stage { background-color: #7ec850;
+    background-image: conic-gradient(#74bf47 25%, transparent 0 50%, #74bf47 0 75%, transparent 0);
+    background-size: 16px 16px }
+  svg { image-rendering: pixelated; display: block }
+  .g { max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; min-height: 100% }
+  .g h2 { margin: 0; font-size: 18px; letter-spacing: .5px; text-shadow: 2px 2px 0 #fff6dc }
+  .g p { margin: 0 }
+  .hud { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700;
+         padding: 8px 10px; background: var(--surface); border: 3px solid var(--line);
+         box-shadow: 3px 3px 0 var(--shadow) }
+  .hud b { color: #b86a00 }
+  .hud .rep b { color: var(--accent-2) }
+  .panel { background: var(--surface); border: 3px solid var(--line); padding: 10px;
+           box-shadow: 3px 3px 0 var(--shadow) }
+  .panel h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 700 }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+  .chip { font: inherit; font-weight: 700; color: var(--foreground); background: var(--surface-2);
+          border: 3px solid var(--line); padding: 8px 4px; cursor: pointer; text-align: center;
+          line-height: 1.35; font-size: 13px }
+  .chip small { display: block; color: #b86a00; letter-spacing: 1px }
+  .chip[aria-pressed="true"] { border-color: var(--accent-2); background: #d7f1c9;
+          box-shadow: inset 0 0 0 2px var(--accent-2) }
+  .chip:disabled { opacity: .6; cursor: default }
+  .btn { font: inherit; font-weight: 800; font-size: 15px; padding: 12px 14px; cursor: pointer;
+         color: #fff; background: var(--accent); border: 3px solid var(--shadow);
+         box-shadow: 3px 3px 0 var(--shadow); text-align: center; text-shadow: 1px 1px 0 var(--shadow) }
+  .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--shadow) }
+  .btn.alt { background: var(--accent-2) }
+  .btn.gold { background: var(--gold); color: var(--foreground); text-shadow: none }
+  .btn.ghost { background: var(--surface-2); color: var(--foreground); text-shadow: none }
+  .btn:disabled { opacity: .45; cursor: default; transform: none; box-shadow: 3px 3px 0 var(--shadow) }
+  .hint { font-size: 12px; color: var(--foreground); line-height: 1.5; background: rgba(255,246,220,.85);
+          padding: 6px 8px; border: 2px solid var(--line) }
+  .bar { height: 14px; background: #e8d4a2; border: 3px solid var(--line); overflow: hidden }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent-2); transition: width .25s }
+  .score { text-align: center }
+  .score .big { font-size: 44px; font-weight: 800; color: var(--accent-2); line-height: 1.1 }
+  .score .big.low { color: var(--danger) }
+  .score .big.mid { color: #b86a00 }
+  .score ul { list-style: none; padding: 0; margin: 10px 0 0; font-size: 13px; line-height: 1.8 }
+
+  /* day: order tickets */
+  .rail { background: var(--surface); border: 3px solid var(--line); box-shadow: 3px 3px 0 var(--shadow);
+          padding: 4px 6px 6px }
+  .rail-h { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800;
+            border-bottom: 3px solid var(--line); padding-bottom: 3px; margin-bottom: 6px }
+  .tickets { display: flex; gap: 6px; height: 78px; align-items: flex-start; overflow: hidden }
+  .ticket { flex: 0 0 auto; width: 58px; background: #fffdf0; border: 2px solid var(--line);
+            box-shadow: 2px 2px 0 var(--shadow); padding: 3px; font-size: 11px; font-weight: 700;
+            position: relative; margin-top: 4px }
+  .ticket::before { content: ""; position: absolute; left: 50%; top: -6px; width: 6px; height: 6px;
+            background: var(--accent); border: 1px solid var(--shadow); transform: translateX(-50%) }
+  .ticket.first { width: 96px; background: #fff0b8; border-color: var(--accent); margin-top: 0; z-index: 2 }
+  .ticket.more { width: 36px; display: flex; align-items: center; justify-content: center;
+            font-size: 14px; background: var(--surface-2) }
+  .th { display: flex; align-items: center; gap: 4px; margin-bottom: 2px }
+  .th b { color: var(--muted); font-size: 10px }
+  .ti { display: flex; flex-direction: column; gap: 1px }
+  .it { display: flex; align-items: center; gap: 3px; white-space: nowrap }
+  .sw { display: inline-block; width: 9px; height: 9px; border: 1px solid var(--shadow) }
+  .tb { height: 4px; background: #e8d4a2; margin-top: 3px; border: 1px solid var(--line) }
+  .tb i { display: block; height: 100%; background: var(--accent-2) }
+
+  /* day: scene */
+  .scene { position: relative; height: 270px; border: 3px solid var(--shadow); overflow: hidden;
+           box-shadow: 3px 3px 0 var(--shadow); background: #7ec850;
+           background-image: conic-gradient(#74bf47 25%, transparent 0 50%, #74bf47 0 75%, transparent 0);
+           background-size: 16px 16px }
+  .path { position: absolute; inset: 0; clip-path: polygon(38% 0, 62% 0, 96% 100%, 4% 100%);
+          background: repeating-linear-gradient(0deg, #e2b878 0 8px, #d6a966 8px 16px) }
+  .awning { position: absolute; left: 0; right: 0; top: 0; height: 22px; z-index: 6;
+            background: repeating-linear-gradient(90deg, var(--accent) 0 26px, #fff6dc 26px 52px);
+            border-bottom: 4px solid var(--shadow) }
+  .deco { position: absolute; z-index: 1 }
+  .fence { position: absolute; z-index: 1; height: 16px; background:
+           linear-gradient(#fff6dc 0 0) 0 5px / 100% 3px no-repeat,
+           repeating-linear-gradient(90deg, #fff6dc 0 5px, transparent 5px 13px) }
+  .cust { position: absolute; transform: translateX(-50%); transition: left .25s, bottom .25s }
+  .cust.front { animation: bob .6s steps(2) infinite }
+  @keyframes bob { 50% { transform: translateX(-50%) translateY(-3px) } }
+  .waitcount { position: absolute; z-index: 5; left: 6px; top: 30px; background: var(--surface);
+               border: 2px solid var(--line); padding: 2px 6px; font-size: 12px; font-weight: 800 }
+  .handbox { position: absolute; z-index: 7; right: 8px; bottom: 8px; background: rgba(255,246,220,.92);
+             border: 3px solid var(--line); padding: 4px 8px 6px; text-align: center; min-width: 76px }
+  .handbox small { display: block; font-size: 11px; font-weight: 800; color: var(--muted) }
+  .cone { display: flex; flex-direction: column-reverse; align-items: center; margin-top: 2px }
+  .cone svg + svg { margin-bottom: -7px }
+  .toast { position: absolute; left: 8px; right: 8px; top: 26px; text-align: center; font-weight: 800;
+           font-size: 13px; padding: 4px; display: none; z-index: 8; background: var(--surface);
+           border: 3px solid var(--line) }
+  .toast.show { display: block }
+  .toast.ok { color: var(--accent-2) } .toast.bad { color: var(--danger) }
+  .pbar { margin-top: -6px }
+
+  /* day: counter + tubs (first-person) */
+  .counter { background: #c58a4a; border: 3px solid var(--shadow); box-shadow: 3px 3px 0 var(--shadow);
+             padding: 8px 6px 6px; position: sticky; bottom: 0;
+             background-image: repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 2px, transparent 2px 22px) }
+  .counter-h { display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+               font-weight: 800; color: #fff6dc; text-shadow: 1px 1px 0 var(--shadow); margin-bottom: 6px }
+  .counter-h .btn { padding: 3px 8px; font-size: 12px; box-shadow: 2px 2px 0 var(--shadow); white-space: nowrap }
+  .tubs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+  .tub { font: inherit; font-weight: 800; font-size: 13px; color: var(--foreground); cursor: pointer;
+         background: var(--surface); border: 3px solid var(--shadow); padding: 6px 2px 4px;
+         display: flex; flex-direction: column; align-items: center; gap: 3px;
+         box-shadow: 3px 3px 0 var(--shadow) }
+  .tub:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--shadow) }
+  .tub svg { width: 88px; height: auto }
+  .overlay { position: absolute; inset: 0; background: rgba(74,44,23,.78); display: flex;
+             flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+             text-align: center; padding: 16px; z-index: 20; color: #fff6dc; font-weight: 800 }
+  .shake { animation: shake .3s }
+  @keyframes shake { 25% { transform: translateX(-6px) } 75% { transform: translateX(6px) } }
+  .stat { display: flex; justify-content: space-between; padding: 6px 0;
+          border-bottom: 2px dashed var(--line); font-size: 14px }
+  .stat:last-child { border: 0 }
+  .up { color: var(--accent-2) } .down { color: var(--danger) }
+</style>
+
+<header class="sh-bar">
+  <b>proto</b>
+  <label class="sh-control"><span class="sh-control-label">screen</span><select id="sh-screen"></select></label>
+  <span class="sh-spacer"></span>
+  <label class="sh-control"><span class="sh-control-label">state</span><select id="sh-state"></select></label>
+  <button id="sh-vp">vp: full (m)</button>
+  <div class="sh-theme" id="sh-theme" role="group" aria-label="theme (t)" hidden>
+    <button data-theme="light">light</button><button data-theme="dark">dark</button>
+  </div>
+</header>
+
+<main class="sh-stage">
+
+  <!-- 1. 밤: 재료 조합 -->
+  <section data-screen="night" data-title="밤 · 아이스크림 개발" data-states="Tasted">
+    <div class="g">
+      <div class="hud"><span>🌙 1일차 밤</span><span>보유 <b>12,000원</b></span><span class="rep">명성 <b>70%</b></span></div>
+      <h2>오늘의 아이스크림 만들기</h2>
+      <div class="panel" data-group="base"><h3>① 베이스</h3>
+        <div class="chips">
+          <button class="chip" data-q="1" aria-pressed="false" data-component="Button">우유<small>★☆☆</small></button>
+          <button class="chip" data-q="2" aria-pressed="false" data-component="Button">생크림<small>★★☆</small></button>
+          <button class="chip" data-q="3" aria-pressed="false" data-component="Button">바닐라빈<small>★★★</small></button>
+        </div></div>
+      <div class="panel" data-group="flavor"><h3>② 재료 (오늘의 맛은 딸기·초코·말차 3종)</h3>
+        <div class="chips">
+          <button class="chip" data-q="1" aria-pressed="false" data-component="Button">딸기잼<small>★☆☆</small></button>
+          <button class="chip" data-q="2" aria-pressed="false" data-component="Button">다크초코<small>★★☆</small></button>
+          <button class="chip" data-q="3" aria-pressed="false" data-component="Button">제주 말차<small>★★★</small></button>
+        </div></div>
+      <div class="panel" data-group="topping"><h3>③ 토핑</h3>
+        <div class="chips">
+          <button class="chip" data-q="1" aria-pressed="false" data-component="Button">스프링클<small>★☆☆</small></button>
+          <button class="chip" data-q="2" aria-pressed="false" data-component="Button">쿠키 조각<small>★★☆</small></button>
+          <button class="chip" data-q="3" aria-pressed="false" data-component="Button">금박<small>★★★</small></button>
+        </div></div>
+      <p class="hint" id="night-hint">재료를 3가지 모두 고르세요. 재료 품질이 높을수록 높은 맛 점수가 나올 확률이 커져요.</p>
+      <div class="panel score" id="taste" hidden>
+        <h3>🍨 완성! 오늘의 맛 점수</h3>
+        <div class="big" id="taste-score">78%</div>
+        <div class="bar"><i id="taste-bar" style="width:78%"></i></div>
+        <ul>
+          <li>예상 손님 <b id="taste-guests">14</b>명</li>
+          <li>스쿱 1개당 <b id="taste-price">1,580</b>원</li>
+        </ul>
+      </div>
+      <button class="btn alt" id="make" disabled data-component="Button">만들기</button>
+      <button class="btn gold" id="to-day" hidden data-component="Button">☀ 영업 시작</button>
+    </div>
+  </section>
+
+  <!-- 2. 낮: 영업 -->
+  <section data-screen="day" data-title="낮 · 영업">
+    <div class="g" style="position:relative">
+      <div class="hud"><span>☀ <b id="d-time">40</b>초</span><span>번 돈 <b id="d-money">0원</b></span><span class="rep">명성 <b id="d-rep">70%</b></span></div>
+      <div class="rail">
+        <div class="rail-h"><span>📋 주문표</span><span>대기 <b id="t-count">0</b>장</span></div>
+        <div class="tickets" id="tickets"></div>
+      </div>
+      <div class="scene" id="scene">
+        <div class="awning"></div>
+        <div class="path"></div>
+        <div class="fence" style="left:0;top:96px;width:24%"></div>
+        <div class="fence" style="right:0;top:96px;width:24%"></div>
+        <div class="deco" id="deco"></div>
+        <div id="lane"></div>
+        <div class="waitcount" id="waitcount" hidden></div>
+        <div class="toast" id="toast"></div>
+        <div class="handbox"><small>내 콘 <span id="cone-n">0/0</span></small><div class="cone" id="cone"></div></div>
+      </div>
+      <div class="bar pbar" title="손님 인내심"><i id="patience" style="width:0"></i></div>
+      <div class="counter">
+        <div class="counter-h"><span>🍨 주문한 맛 통을 눌러요</span><button class="btn ghost" id="clear" data-component="Button">비우기</button></div>
+        <div class="tubs" id="tubs"></div>
+      </div>
+      <div class="overlay" id="d-start">
+        <div style="font-size:42px">☀</div>
+        <p>오늘 맛 점수 <b id="d-start-score" style="color:var(--gold)">70%</b></p>
+        <button class="btn gold" id="d-go" data-component="Button">영업 시작</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 하루 결과 -->
+  <section data-screen="result" data-title="하루 결과">
+    <div class="g">
+      <div class="hud"><span>🌙 1일차 마감</span><span>맛 <b id="r-taste">70%</b></span></div>
+      <h2>오늘의 장사 결과</h2>
+      <div class="panel">
+        <div class="stat"><span>번 돈</span><b id="r-money" class="up">+0원</b></div>
+        <div class="stat"><span>전달 성공</span><b id="r-ok">0명</b></div>
+        <div class="stat"><span>놓친 손님</span><b id="r-miss">0명</b></div>
+        <div class="stat"><span>주문 실수</span><b id="r-err">0회</b></div>
+      </div>
+      <div class="panel score">
+        <h3>명성</h3>
+        <div class="big" style="font-size:30px" id="r-rep">70% → 70%</div>
+        <div class="bar"><i id="r-bar" style="width:70%"></i></div>
+        <p class="hint" id="r-note" style="margin-top:8px"></p>
+      </div>
+      <button class="btn gold" id="again" data-component="Button">처음부터 다시</button>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  const stage = document.querySelector('.sh-stage');
+  const screens = [...stage.querySelectorAll('[data-screen]')];
+  const screenSelect = document.getElementById('sh-screen');
+  const stateSelect = document.getElementById('sh-state');
+  const vpBtn = document.getElementById('sh-vp');
+  const themeCtl = document.getElementById('sh-theme');
+  const themeBtns = [...themeCtl.querySelectorAll('button')];
+  let current = null;
+  let currentStates = [];
+
+  screens.forEach(s => {
+    const option = document.createElement('option');
+    option.textContent = s.dataset.title || s.dataset.screen;
+    option.value = s.dataset.screen;
+    screenSelect.append(option);
+  });
+  screenSelect.onchange = () => show(screenSelect.value);
+
+  function show(slug) {
+    current = screens.find(s => s.dataset.screen === slug) || screens[0];
+    screens.forEach(s => s.hidden = s !== current);
+    screenSelect.value = current.dataset.screen;
+    history.replaceState(null, '', '#' + current.dataset.screen);
+    buildStates();
+    if (current.dataset.screen !== 'day') stopDay();
+    if (current.dataset.screen === 'day') prepareDay();
+    if (current.dataset.screen === 'result') renderResult();
+  }
+
+  function buildStates() {
+    const declared = (current.dataset.states || '').split(',').map(x => x.trim()).filter(Boolean);
+    currentStates = ['Default', ...declared.filter(name => name !== 'Default')];
+    stateSelect.innerHTML = '';
+    currentStates.forEach(name => {
+      const option = document.createElement('option');
+      option.textContent = name;
+      option.value = name;
+      stateSelect.append(option);
+    });
+    applyState('Default');
+  }
+
+  function applyState(name) {
+    const active = currentStates.includes(name) ? name : 'Default';
+    current.querySelectorAll('[data-when]').forEach(el => {
+      el.hidden = !el.dataset.when.split(',').map(x => x.trim()).includes(active);
+    });
+    stateSelect.value = active;
+  }
+  stateSelect.onchange = () => {
+    if (stateSelect.value === 'Tasted' && current.dataset.screen === 'night') forceTasted();
+    if (stateSelect.value === 'Default' && current.dataset.screen === 'night') resetNight();
+    applyState(stateSelect.value);
+  };
+
+  window.prototypeShell = {
+    showScreen: show,
+    setState: applyState,
+    getScreen: () => current?.dataset.screen,
+    getState: () => stateSelect.value
+  };
+
+  document.body.classList.add('sh-vp-390');
+  const VPS = ['full', '390', '768'];
+  let vp = VPS.find(v => document.body.classList.contains('sh-vp-' + v)) || 'full';
+  function applyVp() {
+    VPS.forEach(v => document.body.classList.toggle('sh-vp-' + v, v === vp && v !== 'full'));
+    vpBtn.textContent = 'vp: ' + vp + ' (m)';
+    vpBtn.classList.toggle('on', vp !== 'full');
+  }
+  vpBtn.onclick = () => { vp = VPS[(VPS.indexOf(vp) + 1) % VPS.length]; applyVp(); };
+  applyVp();
+
+  const hasDark = [...document.styleSheets].some(sheet => {
+    try {
+      return [...sheet.cssRules].some(rule => (rule.selectorText || '')
+        .split(',').some(part => /\.sh-theme-dark$/.test(part.trim())));
+    } catch { return false }
+  });
+  let dark = false;
+  function applyTheme() {
+    document.documentElement.classList.toggle('sh-theme-dark', dark);
+    document.body.classList.toggle('sh-theme-dark', dark);
+    themeBtns.forEach(b => b.classList.toggle('on', (b.dataset.theme === 'dark') === dark));
+  }
+  themeCtl.hidden = !hasDark;
+  themeBtns.forEach(b => b.onclick = () => { dark = b.dataset.theme === 'dark'; applyTheme(); });
+  applyTheme();
+
+  addEventListener('keydown', e => {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const i = screens.indexOf(current);
+    if (e.key === 'ArrowRight') show(screens[(i + 1) % screens.length].dataset.screen);
+    if (e.key === 'ArrowLeft') show(screens[(i - 1 + screens.length) % screens.length].dataset.screen);
+    if (e.key === 'm') vpBtn.click();
+    if (e.key === 't' && !themeCtl.hidden) { dark = !dark; applyTheme(); }
+  });
+
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+  /* ───────── pixel sprites (inline SVG) ───────── */
+  function sprite(rows, pal, px) {
+    const w = rows[0].length, h = rows.length; let r = '';
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (pal[ch]) r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[ch]}"/>`;
+    }));
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w * px}" height="${h * px}" shape-rendering="crispEdges">${r}</svg>`;
+  }
+  const CUST = [
+    '...HHHH...', '..HHHHHH..', '..HSSSSH..', '..SESSES..', '..SSSSSS..', '...SSSS...',
+    '..TTTTTT..', '.TTTTTTTT.', '.STTTTTTS.', '.STTTTTTS.', '..TTTTTT..', '..PPPPPP..',
+    '..PP..PP..', '..BB..BB..'];
+  const CUST_PAL = [
+    { H: '#5a3418', T: '#4a90d9', P: '#3a4a7a' }, { H: '#d9d9d9', T: '#d96aa0', P: '#6a4a6a' },
+    { H: '#e0a030', T: '#e0483f', P: '#4a4a4a' }, { H: '#2a2a2a', T: '#3f9e5a', P: '#7a5a3a' },
+    { H: '#a0522d', T: '#f2b632', P: '#4a3a6a' }];
+  const custPal = v => ({ ...CUST_PAL[v], S: '#f6c9a0', E: '#2a1a10', B: '#3a2a1a' });
+  const TUB = [
+    '..FFFFFFFFFFFF..', '.FFfffFFFFFFFFF.', '.FFFFFFFFFFFFFF.', 'RRRRRRRRRRRRRRRR',
+    'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'WBBBBBBBBBBBBBBW', 'WBBBBBBBBBBBBBBW',
+    'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'DDDDDDDDDDDDDDDD'];
+  const SCOOP = ['..FFFF..', '.FFfFFF.', 'FFfFFFFF', 'FFFFFFFF', 'FFFFFFFF', '.FFFFFF.'];
+  const CONE = ['CCcCCcCC', '.CCcCCC.', '..CCcC..', '...CC...'];
+  const FLAVORS = [
+    { name: '딸기', c: '#ff8fb3', l: '#ffd0e0' },
+    { name: '초코', c: '#8a5a3c', l: '#c69470' },
+    { name: '말차', c: '#8fcf6a', l: '#d0efb4' }];
+  const tubSvg = (f, px) => sprite(TUB, { F: f.c, f: f.l, B: f.c, W: '#fffdf0', R: '#b9b3a4', D: '#7a4a2a' }, px);
+  const scoopSvg = (f, px) => sprite(SCOOP, { F: f.c, f: f.l }, px);
+  const coneSvg = px => sprite(CONE, { C: '#e0a85c', c: '#c98a3c' }, px);
+  const TREE = [
+    '....GGGG....', '..GGGGGGGG..', '.GGgGGGGGGG.', '.GGGGGGgGGG.', 'GGGGGGGGGGGG', 'GGgGGGGGGgGG',
+    '.GGGGGGGGGG.', '..GGGGGGGG..', '.....TT.....', '.....TT.....', '.....TT.....'];
+  const BUSH = ['..GGGGGG..', '.GGRGGGGG.', 'GGGGGGRGGG', 'GRGGGGGGGG', '.GGGGRGGG.'];
+  const treeSvg = px => sprite(TREE, { G: '#2f8f3a', g: '#47b04e', T: '#7a4a2a' }, px);
+  const bushSvg = px => sprite(BUSH, { G: '#3a9a44', R: '#e0483f' }, px);
+
+  /* ───────── game logic (dummy, in-memory only) ───────── */
+  const $ = id => document.getElementById(id);
+  const fmt = n => n.toLocaleString('ko-KR') + '원';
+  const G = { rep: 70, taste: 70, last: null };
+  const DAY_SECONDS = 40;
+
+  // night
+  const picks = {};
+  document.querySelectorAll('[data-group]').forEach(group => {
+    group.querySelectorAll('.chip').forEach(chip => chip.onclick = () => {
+      if (chip.disabled) return;
+      group.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === chip));
+      picks[group.dataset.group] = +chip.dataset.q;
+      updateNight();
+    });
+  });
+  function avgQ() { const v = Object.values(picks); return v.reduce((a, b) => a + b, 0) / v.length }
+  function range() { const a = avgQ(); const mean = 40 + (a - 1) / 2 * 45; return [Math.max(0, Math.round(mean - 15)), Math.min(100, Math.round(mean + 15))] }
+  function updateNight() {
+    const ready = Object.keys(picks).length === 3;
+    $('make').disabled = !ready;
+    if (ready) { const [lo, hi] = range(); $('night-hint').textContent =
+      `평균 품질 ★${avgQ().toFixed(1)} → 맛 점수는 대략 ${lo}~${hi}% 사이에서 랜덤으로 정해져요.` }
+  }
+  function applyTaste(score) {
+    G.taste = score;
+    G.guests = Math.round(6 + score / 100 * 10);
+    G.price = Math.round((800 + score * 10) / 10) * 10;
+    const big = $('taste-score');
+    big.textContent = score + '%';
+    big.className = 'big ' + (score >= 75 ? '' : score >= 50 ? 'mid' : 'low');
+    $('taste-bar').style.width = score + '%';
+    $('taste-guests').textContent = G.guests;
+    $('taste-price').textContent = G.price.toLocaleString('ko-KR');
+    $('taste').hidden = false; $('make').hidden = true; $('to-day').hidden = false;
+    document.querySelectorAll('.chip').forEach(c => c.disabled = true);
+    $('night-hint').textContent = '맛이 정해졌어요. 맛이 좋을수록 손님이 많이 오고 더 비싸게 사 가요.';
+  }
+  $('make').onclick = () => {
+    const [lo, hi] = range();
+    applyTaste(Math.round(lo + Math.random() * (hi - lo)));
+  };
+  function forceTasted() {
+    ['base', 'flavor', 'topping'].forEach(g => {
+      document.querySelectorAll(`[data-group="${g}"] .chip`).forEach((c, k) => c.setAttribute('aria-pressed', k === 2));
+      picks[g] = 3;
+    });
+    applyTaste(91);
+  }
+  function resetNight() {
+    Object.keys(picks).forEach(k => delete picks[k]);
+    document.querySelectorAll('.chip').forEach(c => { c.disabled = false; c.setAttribute('aria-pressed', 'false') });
+    $('taste').hidden = true; $('make').hidden = false; $('make').disabled = true; $('to-day').hidden = true;
+    $('night-hint').textContent = '재료를 3가지 모두 고르세요. 재료 품질이 높을수록 높은 맛 점수가 나올 확률이 커져요.';
+  }
+  $('to-day').onclick = () => show('day');
+
+  // day: static scenery + tubs
+  $('deco').innerHTML = '';
+  const decoEls = [
+    ['left:4px;top:40px', treeSvg(4)], ['right:4px;top:46px', treeSvg(4)],
+    ['left:8px;top:150px', bushSvg(5)], ['right:8px;top:156px', bushSvg(5)]];
+  $('deco').outerHTML = decoEls.map(([pos, svg]) => `<div class="deco" style="${pos}">${svg}</div>`).join('');
+  $('tubs').innerHTML = FLAVORS.map((f, i) =>
+    `<button class="tub" data-f="${i}" data-component="Button">${tubSvg(f, 5)}<span>${f.name}</span></button>`).join('');
+  document.querySelectorAll('.tub').forEach(t => t.onclick = () => scoop(+t.dataset.f));
+
+  let timer = null, run = null;
+  function prepareDay() {
+    G.guests = G.guests || Math.round(6 + G.taste / 100 * 10);
+    G.price = G.price || Math.round((800 + G.taste * 10) / 10) * 10;
+    $('d-start-score').textContent = G.taste + '%';
+    $('d-rep').textContent = G.rep + '%';
+    if (!timer) $('d-start').hidden = false;
+  }
+  function stopDay() { clearInterval(timer); timer = null }
+  $('d-go').onclick = startDay;
+  function startDay() {
+    stopDay();
+    run = { t: DAY_SECONDS, money: 0, ok: 0, miss: 0, err: 0, rep: G.rep, queue: [], cone: [],
+            spawned: 0, no: 0, sig: '', lock: false };
+    $('d-start').hidden = true;
+    updateDayHud(); renderCone(); renderQueue(true);
+    timer = setInterval(tick, 100);
+  }
+  function spawn() {
+    const total = 1 + Math.floor(Math.random() * 3);
+    const order = [0, 0, 0];
+    for (let i = 0; i < total; i++) order[Math.floor(Math.random() * 3)]++;
+    run.queue.push({ id: ++run.no, order, total, look: Math.floor(Math.random() * CUST_PAL.length), pat: 100 });
+    run.spawned++;
+  }
+  function tick() {
+    run.t = Math.max(0, +(run.t - 0.1).toFixed(1));
+    const elapsed = DAY_SECONDS - run.t;
+    if (run.t > 0) while (run.spawned < G.guests && elapsed >= run.spawned * (DAY_SECONDS - 6) / G.guests) spawn();
+    else run.spawned = G.guests;
+    run.queue.forEach((c, i) => { c.pat -= (i === 0 ? 1.4 : 0.9) });
+    const gone = run.queue.filter(c => c.pat <= 0);
+    if (gone.length) {
+      gone.forEach(() => { run.miss++; run.rep = Math.max(0, run.rep - 3) });
+      run.queue = run.queue.filter(c => c.pat > 0);
+      run.cone = []; renderCone();
+      flash('😢 손님을 놓쳤어요  명성 -3', 'bad');
+    }
+    renderQueue(); updateDayHud();
+    if (run.t <= 0 && run.queue.length === 0) endDay();
+  }
+  function updateDayHud() {
+    $('d-time').textContent = Math.ceil(run.t);
+    $('d-money').textContent = fmt(run.money);
+    $('d-rep').textContent = Math.round(run.rep) + '%';
+  }
+  const itemsHtml = (c, named) => c.order.map((n, i) => n
+    ? `<span class="it"><i class="sw" style="background:${FLAVORS[i].c}"></i>${named ? FLAVORS[i].name : ''}×${n}</span>` : '').join('');
+  function renderQueue(force) {
+    const q = run.queue;
+    const sig = q.map(c => c.id).join(',');
+    if (force || sig !== run.sig) {
+      run.sig = sig;
+      $('t-count').textContent = q.length;
+      $('tickets').innerHTML = q.slice(0, 6).map((c, i) =>
+        `<div class="ticket ${i ? '' : 'first'}"><div class="th">${sprite(CUST.slice(0, 6), custPal(c.look), 2)}<b>#${c.id}</b></div>` +
+        `<div class="ti">${itemsHtml(c, i === 0)}</div><div class="tb"><i style="width:${c.pat}%"></i></div></div>`).join('') +
+        (q.length > 6 ? `<div class="ticket more">+${q.length - 6}</div>` : '');
+      // lane: front customer big near counter, the rest recede up the path behind
+      $('lane').innerHTML = q.slice(0, 6).map((c, i) => {
+        const px = Math.max(2.5, 6 - i * 0.7);
+        const left = 50 - i * 6 + (i % 2 ? 3 : 0);
+        const bottom = 4 + [0, 62, 108, 142, 168, 188][i];
+        return `<div class="cust ${i ? '' : 'front'}" style="left:${left}%;bottom:${bottom}px;z-index:${10 - i}">${sprite(CUST, custPal(c.look), px)}</div>`;
+      }).join('');
+      const extra = Math.max(0, q.length - 6);
+      $('waitcount').hidden = q.length < 2;
+      $('waitcount').textContent = `뒤에 ${q.length - 1}명 대기` + (extra ? '' : '');
+      renderCone();
+    }
+    const bars = $('tickets').querySelectorAll('.tb i');
+    q.slice(0, 6).forEach((c, i) => { if (bars[i]) bars[i].style.width = Math.max(0, c.pat) + '%' });
+    const f = q[0];
+    $('patience').style.width = f ? Math.max(0, f.pat) + '%' : '0';
+    $('patience').style.background = !f || f.pat > 50 ? 'var(--accent-2)' : f.pat > 25 ? 'var(--gold)' : 'var(--danger)';
+  }
+  function renderCone() {
+    const f = run && run.queue[0];
+    $('cone-n').textContent = run ? `${run.cone.length}/${f ? f.total : 0}` : '0/0';
+    $('cone').innerHTML = coneSvg(5) + (run ? run.cone.map(i => scoopSvg(FLAVORS[i], 5)).join('') : '');
+  }
+  let toastT;
+  function flash(msg, kind) {
+    const t = $('toast'); t.textContent = msg; t.className = 'toast show ' + kind;
+    clearTimeout(toastT); toastT = setTimeout(() => t.className = 'toast', 1100);
+  }
+  function scoop(i) {
+    if (!run || run.lock || !run.queue.length) return;
+    const c = run.queue[0];
+    if (run.cone.length >= c.total) return;
+    run.cone.push(i); renderCone();
+    if (run.cone.length === c.total) { run.lock = true; setTimeout(judge, 260) }
+  }
+  $('clear').onclick = () => { if (!run || run.lock) return; run.cone = []; renderCone() };
+  function judge() {
+    run.lock = false;
+    const c = run.queue[0];
+    if (!c) { run.cone = []; renderCone(); return }
+    const have = [0, 0, 0]; run.cone.forEach(i => have[i]++);
+    if (have.every((n, i) => n === c.order[i])) {
+      const fast = c.pat > 50, pay = c.total * G.price;
+      run.money += pay; run.ok++;
+      run.rep = Math.min(100, run.rep + (fast ? 1.5 : 0.5));
+      flash(fast ? `⚡ 빠르게 전달! +${fmt(pay)}  명성 +1.5` : `+${fmt(pay)}  명성 +0.5`, 'ok');
+      run.queue.shift();
+    } else {
+      run.err++; run.rep = Math.max(0, run.rep - 1);
+      flash('✖ 주문과 달라요  명성 -1', 'bad');
+      $('scene').classList.remove('shake'); void $('scene').offsetWidth; $('scene').classList.add('shake');
+    }
+    run.cone = []; renderQueue(true); updateDayHud();
+    if (run.t <= 0 && run.queue.length === 0) endDay();
+  }
+  function endDay() {
+    stopDay();
+    G.last = { money: run.money, ok: run.ok, miss: run.miss, err: run.err, from: G.rep, to: Math.round(run.rep) };
+    show('result');
+  }
+
+  // result
+  function renderResult() {
+    const r = G.last || { money: 21640, ok: 11, miss: 2, err: 1, from: 70, to: 74 };
+    $('r-taste').textContent = G.taste + '%';
+    $('r-money').textContent = '+' + fmt(r.money);
+    $('r-ok').textContent = r.ok + '명';
+    $('r-miss').textContent = r.miss + '명';
+    $('r-err').textContent = r.err + '회';
+    const d = r.to - r.from;
+    $('r-rep').innerHTML = `${r.from}% → <span class="${d >= 0 ? 'up' : 'down'}">${r.to}%</span>`;
+    $('r-bar').style.width = r.to + '%';
+    $('r-note').textContent = d >= 0
+      ? `명성이 ${d}% 올랐어요. 실수 없이 빠르게 전달할수록 더 올라요.`
+      : `명성이 ${-d}% 떨어졌어요. 손님을 놓치면 크게 떨어져요.`;
+  }
+  $('again').onclick = () => { G.rep = 70; G.last = null; G.guests = G.price = null; resetNight(); show('night') };
+
+  show(location.hash.slice(1));
+</script>
