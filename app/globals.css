@@ -128,3 +128,133 @@
     @apply font-sans;
   }
 }
+
+/* ── 스쿱 타이쿤: 밝은 픽셀 마을 테마 ──
+   shadcn semantic token을 .gx 안에서만 덮어써서 Button 등 일반 UI가 같은 팔레트를 따른다. */
+.gx {
+  --background: #7ec850;
+  --foreground: #4a2c17;
+  --card: #fff6dc;
+  --card-foreground: #4a2c17;
+  --primary: #e0483f;
+  --primary-foreground: #ffffff;
+  --secondary: #f3e1b0;
+  --secondary-foreground: #4a2c17;
+  --muted: #e8d4a2;
+  --muted-foreground: #7a5a3a;
+  --accent: #d7f1c9;
+  --accent-foreground: #4a2c17;
+  --destructive: #d93a3a;
+  --border: #7a4a2a;
+  --ring: #3f9e5a;
+  --radius: 0px;
+  --gx-shadow: #5a3418;
+  --gx-gold: #f2b632;
+  --gx-green: #3f9e5a;
+  --gx-gold-text: #a35f00;
+  color: var(--foreground);
+  background-color: #7ec850;
+  background-image: conic-gradient(#74bf47 25%, transparent 0 50%, #74bf47 0 75%, transparent 0);
+  background-size: 16px 16px;
+  font-family: var(--font-geist-mono), ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+}
+.gx svg { image-rendering: pixelated; display: block; }
+.gx-panel {
+  background: var(--card);
+  border: 3px solid var(--border);
+  box-shadow: 3px 3px 0 var(--gx-shadow);
+}
+.gx-bar {
+  height: 14px;
+  background: var(--muted);
+  border: 3px solid var(--border);
+  overflow: hidden;
+}
+.gx-bar > i { display: block; height: 100%; background: var(--gx-green); transition: width 0.25s; }
+
+.gx-scene {
+  position: relative;
+  height: 270px;
+  overflow: hidden;
+  border: 3px solid var(--gx-shadow);
+  box-shadow: 3px 3px 0 var(--gx-shadow);
+  background-color: #7ec850;
+  background-image: conic-gradient(#74bf47 25%, transparent 0 50%, #74bf47 0 75%, transparent 0);
+  background-size: 16px 16px;
+}
+.gx-path {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(38% 0, 62% 0, 96% 100%, 4% 100%);
+  background: repeating-linear-gradient(0deg, #e2b878 0 8px, #d6a966 8px 16px);
+}
+.gx-awning {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 22px;
+  z-index: 6;
+  background: repeating-linear-gradient(90deg, #e0483f 0 26px, #fff6dc 26px 52px);
+  border-bottom: 4px solid var(--gx-shadow);
+}
+.gx-fence {
+  position: absolute;
+  z-index: 1;
+  height: 16px;
+  background:
+    linear-gradient(#fff6dc 0 0) 0 5px / 100% 3px no-repeat,
+    repeating-linear-gradient(90deg, #fff6dc 0 5px, transparent 5px 13px);
+}
+.gx-cust {
+  position: absolute;
+  transform: translateX(-50%);
+  transition: left 0.25s, bottom 0.25s;
+}
+.gx-cust.front { animation: gx-bob 0.6s steps(2) infinite; }
+@keyframes gx-bob { 50% { transform: translateX(-50%) translateY(-3px); } }
+.gx-shake { animation: gx-shake 0.3s; }
+@keyframes gx-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+.gx-ticket {
+  flex: none;
+  width: 58px;
+  margin-top: 4px;
+  padding: 3px;
+  position: relative;
+  background: #fffdf0;
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--gx-shadow);
+  font-size: 11px;
+  font-weight: 700;
+}
+.gx-ticket::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  width: 6px;
+  height: 6px;
+  transform: translateX(-50%);
+  background: var(--primary);
+  border: 1px solid var(--gx-shadow);
+}
+.gx-ticket[aria-current="true"] {
+  width: 96px;
+  margin-top: 0;
+  z-index: 2;
+  background: #fff0b8;
+  border-color: var(--primary);
+}
+.gx-ticket.more {
+  width: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  background: var(--secondary);
+}
+.gx-counter {
+  background-color: #c58a4a;
+  background-image: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 22px);
+  border: 3px solid var(--gx-shadow);
+  box-shadow: 3px 3px 0 var(--gx-shadow);
+}
