@@ -1,3 +1,6 @@
+/** 품질별 재료 가격(원). 재료비는 만들 때 한 번만 낸다. */
+export const INGREDIENT_PRICE = { 1: 500, 2: 1000, 3: 2000 } as const;
+
 export type Ingredient = { name: string; quality: 1 | 2 | 3 };
 export type IngredientGroup = { id: string; title: string; items: readonly Ingredient[] };
 

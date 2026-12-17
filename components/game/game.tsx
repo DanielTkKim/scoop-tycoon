@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 
 import { START_REPUTATION, type DaySummary } from "@/lib/game/day";
+import { START_MONEY } from "@/lib/game/progress";
 import { DayScreen } from "./day-screen";
 import { NightScreen } from "./night-screen";
 import { ResultScreen } from "./result-screen";
@@ -14,7 +15,7 @@ type Phase =
 
 /** 날짜를 넘어 이어지는 값. 밤 화면이 시작할 때 이 값을 보여 준다. */
 type Progress = { day: number; money: number; reputation: number };
-const FIRST_DAY: Progress = { day: 1, money: 0, reputation: START_REPUTATION };
+const FIRST_DAY: Progress = { day: 1, money: START_MONEY, reputation: START_REPUTATION };
 
 export function Game({ rng = Math.random }: { rng?: () => number }) {
   const [phase, setPhase] = useState<Phase>({ name: "night" });
@@ -42,9 +43,11 @@ export function Game({ rng = Math.random }: { rng?: () => number }) {
             day={progress.day}
             money={progress.money}
             reputation={progress.reputation}
-            onStartDay={(taste) =>
-              setPhase({ name: "day", taste, seed: Math.floor(rng() * 2 ** 32) })
-            }
+            onRestart={() => goToNight(FIRST_DAY)}
+            onStartDay={(taste, cost) => {
+              setProgress((p) => ({ ...p, money: p.money - cost }));
+              setPhase({ name: "day", taste, seed: Math.floor(rng() * 2 ** 32) });
+            }}
           />
         )}
         {phase.name === "day" && (

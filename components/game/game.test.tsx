@@ -51,9 +51,12 @@ const advance = (ms: number) =>
     vi.advanceTimersByTime(ms);
   });
 
-test("결과에서 다음 날로 넘어가면 일차, 누적 금액, 명성이 이어진다", async () => {
+const won = (text: string | null | undefined) => Number((text ?? "").replace(/[^\d]/g, ""));
+
+test("결과에서 다음 날로 넘어가면 일차, 보유 금액, 명성이 함께 이어진다", async () => {
   render(<Game rng={() => 0} />);
   expect(screen.getByText(/1일차 밤/)).toBeInTheDocument();
+  expect(screen.getByLabelText("보유 금액")).toHaveTextContent("10,000원");
   pickAll();
 
   await advance(200);
@@ -64,33 +67,37 @@ test("결과에서 다음 날로 넘어가면 일차, 누적 금액, 명성이 �
     for (let n = 0; n < count; n++) fireEvent.click(screen.getByRole("button", { name: `${name} 통` }));
   });
   await advance(400);
-  const earned = screen.getByLabelText("번 돈").textContent;
-  expect(earned).not.toBe("0원");
+  const earned = won(screen.getByLabelText("번 돈").textContent);
+  expect(earned).toBeGreaterThan(0);
 
   await advance(80_000);
+  // 우유+딸기잼+스프링클 = 1,500원을 쓰고 earned를 벌었다
+  const owned = 10000 - 1500 + earned;
+  expect(screen.getByLabelText("보유 금액")).toHaveTextContent(owned.toLocaleString("ko-KR"));
   const after = screen.getByLabelText("명성 변화").textContent?.match(/→\s*(\d+)%/)?.[1];
   fireEvent.click(screen.getByRole("button", { name: /다음 날로/ }));
 
   // 2일차 밤
   expect(screen.getByText(/2일차 밤/)).toBeInTheDocument();
-  expect(screen.getByLabelText("누적 금액")).toHaveTextContent(earned!);
+  expect(screen.getByLabelText("보유 금액")).toHaveTextContent(`${owned.toLocaleString("ko-KR")}원`);
   expect(screen.getByLabelText("명성")).toHaveTextContent(`${after}%`);
   expect(screen.getByRole("button", { name: "만들기" })).toBeDisabled();
   expect(screen.getByRole("button", { name: /우유/ })).toHaveAttribute("aria-pressed", "false");
 });
 
-test("처음부터 다시를 누르면 1일차, 누적 0원, 명성 70%로 돌아간다", async () => {
+test("처음부터 다시를 누르면 1일차, 보유 10,000원, 명성 70%로 돌아간다", async () => {
   render(<Game rng={() => 0} />);
   pickAll();
   await advance(80_000);
   fireEvent.click(screen.getByRole("button", { name: /다음 날로/ }));
   expect(screen.getByText(/2일차 밤/)).toBeInTheDocument();
+  expect(screen.getByLabelText("보유 금액")).toHaveTextContent("8,500원");
 
   pickAll();
   await advance(80_000);
   fireEvent.click(screen.getByRole("button", { name: "처음부터 다시" }));
 
   expect(screen.getByText(/1일차 밤/)).toBeInTheDocument();
-  expect(screen.getByLabelText("누적 금액")).toHaveTextContent("0원");
+  expect(screen.getByLabelText("보유 금액")).toHaveTextContent("10,000원");
   expect(screen.getByLabelText("명성")).toHaveTextContent("70%");
 });

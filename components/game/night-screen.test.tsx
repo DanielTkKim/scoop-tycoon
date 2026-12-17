@@ -62,5 +62,61 @@ test("맛 점수가 정해진 뒤에는 재료를 바꾸거나 다시 만들 수
   expect(screen.queryByRole("button", { name: "만들기" })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: /영업 시작/ }));
-  expect(onStartDay).toHaveBeenCalledWith(70);
+  expect(onStartDay).toHaveBeenCalledWith(70, 6000);
+});
+
+test("재료마다 가격이 보인다", () => {
+  render(<NightScreen onStartDay={() => {}} />);
+  expect(screen.getByRole("button", { name: /우유/ })).toHaveTextContent("500원");
+  expect(screen.getByRole("button", { name: /다크초코/ })).toHaveTextContent("1,000원");
+  expect(screen.getByRole("button", { name: /바닐라빈/ })).toHaveTextContent("2,000원");
+});
+
+test("재료를 고를 때마다 재료비 합계가 바뀐다", () => {
+  render(<NightScreen onStartDay={() => {}} />);
+  expect(screen.getByLabelText("재료비")).toHaveTextContent("0원");
+  pick(/우유/);
+  expect(screen.getByLabelText("재료비")).toHaveTextContent("500원");
+  pick(/다크초코/);
+  pick(/금박/);
+  expect(screen.getByLabelText("재료비")).toHaveTextContent("3,500원");
+  pick(/제주 말차/);
+  pick(/생크림/);
+  pick(/쿠키 조각/);
+  expect(screen.getByLabelText("재료비")).toHaveTextContent("4,000원");
+});
+
+test("만들면 재료비만큼 보유 금액이 줄고, 처음 보유 금액은 10,000원이다", () => {
+  render(<NightScreen onStartDay={() => {}} rng={() => 0} />);
+  expect(screen.getByLabelText("보유 금액")).toHaveTextContent("10,000원");
+  pickBest();
+  fireEvent.click(screen.getByRole("button", { name: "만들기" }));
+  expect(screen.getByLabelText("보유 금액")).toHaveTextContent("4,000원");
+});
+
+test("재료비가 보유 금액보다 크면 만들 수 없고 모자란 금액을 알려 준다", () => {
+  render(<NightScreen onStartDay={() => {}} money={5000} />);
+  pickBest();
+  expect(screen.getByRole("button", { name: "만들기" })).toBeDisabled();
+  expect(screen.getByText(/돈이 부족해요/)).toHaveTextContent("1,000원");
+  // 더 싼 재료로 바꾸면 만들 수 있다
+  pick(/생크림/);
+  expect(screen.getByRole("button", { name: "만들기" })).toBeEnabled();
+});
+
+test("가장 싼 조합도 살 수 없으면 돈이 바닥났다고 알리고 처음부터 다시만 할 수 있다", () => {
+  const onRestart = vi.fn();
+  render(<NightScreen onStartDay={() => {}} money={1000} onRestart={onRestart} />);
+  pick(/우유/);
+  pick(/딸기잼/);
+  pick(/스프링클/);
+  expect(screen.getByRole("button", { name: "만들기" })).toBeDisabled();
+  expect(screen.getByText(/돈이 바닥났어요/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "처음부터 다시" }));
+  expect(onRestart).toHaveBeenCalledTimes(1);
+});
+
+test("돈이 충분하면 처음부터 다시 버튼은 보이지 않는다", () => {
+  render(<NightScreen onStartDay={() => {}} onRestart={() => {}} />);
+  expect(screen.queryByRole("button", { name: "처음부터 다시" })).not.toBeInTheDocument();
 });

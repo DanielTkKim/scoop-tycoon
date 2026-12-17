@@ -24,7 +24,7 @@ export function ResultScreen({
     ["전달 성공", `${summary.served}명`],
     ["놓친 손님", `${summary.missed}명`],
     ["주문 실수", `${summary.mistakes}회`],
-    ["누적 금액", `${totalMoney.toLocaleString("ko-KR")}원`],
+    ["보유 금액", `${totalMoney.toLocaleString("ko-KR")}원`],
   ];
 
   return (
@@ -43,7 +43,7 @@ export function ResultScreen({
         {rows.map(([label, value, tone]) => (
           <div key={label} className="flex justify-between border-b-2 border-dashed border-border py-1.5 text-sm last:border-0">
             <dt>{label}</dt>
-            <dd className={`font-bold ${tone ?? ""}`}>{value}</dd>
+            <dd aria-label={label === "보유 금액" ? label : undefined} className={`font-bold ${tone ?? ""}`}>{value}</dd>
           </div>
         ))}
       </dl>
