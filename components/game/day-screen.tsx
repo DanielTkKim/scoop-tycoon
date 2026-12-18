@@ -7,6 +7,7 @@ import {
   addScoop,
   clearCone,
   createDay,
+  DAY_SECONDS,
   settleCone,
   START_REPUTATION,
   summarizeDay,
@@ -20,12 +21,15 @@ import { drainScale, spawnWindow } from "@/lib/game/progress";
 import { dayPlan } from "@/lib/game/taste";
 import {
   BushSprite,
+  CatSprite,
+  ClockIcon,
+  CoinIcon,
   ConeSprite,
-  CustomerSprite,
+  HeartIcon,
   ScoopSprite,
   TreeSprite,
   TubSprite,
-} from "./pixel";
+} from "./art";
 
 const TICK_SECONDS = 0.1;
 const SETTLE_DELAY_MS = 260;
@@ -62,8 +66,9 @@ const TOAST_TEXT = {
   missed: () => "😢 손님을 놓쳤어요  명성 -3",
 } as const;
 
-// 길 위에서 앞 손님은 크고 가깝게, 뒤 손님은 작고 멀리 서 있다.
-const LANE_BOTTOM = [0, 62, 108, 142, 168, 188];
+// 가게 앞에서부터 길을 따라 아래로 줄을 선다. 앞 손님이 가장 크다.
+const LANE_TOP = [124, 160, 190, 216, 238, 256];
+const LANE_SIZE = [60, 52, 48, 45, 42, 40];
 
 export function DayScreen({
   taste,
@@ -131,28 +136,31 @@ export function DayScreen({
 
   return (
     <section className="flex flex-col gap-3" aria-label="낮 영업">
-      <div className="gx-panel flex justify-between gap-2 px-2.5 py-2 text-[13px] font-bold">
-        <span>
-          ☀ {day}일차 · <output aria-label="남은 시간">{Math.ceil(state.time)}</output>초
+      <div className="gx-hud">
+        <span className="gx-pill">
+          <ClockIcon left={state.time / DAY_SECONDS} />
+          {day}일차 · <output aria-label="남은 시간">{Math.ceil(state.time)}</output>초
         </span>
-        <span>
-          번 돈 <output aria-label="번 돈">{state.money.toLocaleString("ko-KR")}원</output>
+        <span className="gx-pill">
+          <CoinIcon />
+          <output aria-label="번 돈">{state.money.toLocaleString("ko-KR")}원</output>
         </span>
-        <span>
-          명성 <output aria-label="명성">{Math.round(state.reputation)}%</output>
+        <span className="gx-pill">
+          <HeartIcon />
+          <output aria-label="명성">{Math.round(state.reputation)}%</output>
         </span>
       </div>
 
       <div className="gx-panel px-1.5 pt-1 pb-1.5">
-        <div className="mb-1.5 flex justify-between border-b-[3px] border-border pb-0.5 text-xs font-extrabold">
-          <span>📋 주문표</span>
+        <div className="mb-1.5 flex justify-between px-1 text-xs font-extrabold">
+          <span>💬 주문표 · 왼쪽부터 순서대로</span>
           <span>대기 {state.queue.length}장</span>
         </div>
-        <ol aria-label="주문표" className="flex h-[96px] items-start gap-1.5 overflow-hidden">
+        <ol aria-label="주문표" className="flex h-[78px] items-start gap-1.5 overflow-hidden px-0.5">
           {shown.map((c, i) => (
             <li key={c.id} aria-label={describeOrder(c)} aria-current={i === 0 ? "true" : undefined} className="gx-ticket">
               <div className="mb-0.5 flex items-center gap-1" aria-hidden="true">
-                <CustomerSprite look={c.look} px={2} headOnly />
+                <CatSprite look={c.look} size={i === 0 ? 24 : 18} headOnly />
                 <b className="text-[10px] text-muted-foreground">#{c.id}</b>
               </div>
               <div className={`flex flex-wrap ${i === 0 ? "gap-[3px]" : "gap-[2px]"}`} aria-hidden="true">
@@ -172,8 +180,8 @@ export function DayScreen({
                   );
                 })}
               </div>
-              <div className="mt-[3px] h-1 border border-border bg-muted" aria-hidden="true">
-                <i className="block h-full bg-(--gx-green)" style={{ width: `${Math.max(0, c.patience)}%` }} />
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full border border-border bg-muted" aria-hidden="true">
+                <i className="block h-full rounded-full bg-(--gx-green)" style={{ width: `${Math.max(0, c.patience)}%` }} />
               </div>
             </li>
           ))}
@@ -186,14 +194,24 @@ export function DayScreen({
       </div>
 
       <div className={`gx-scene ${toast?.kind === "mistake" ? "gx-shake" : ""}`}>
-        <div className="gx-awning" />
         <div className="gx-path" />
-        <div className="gx-fence left-0 w-[24%]" style={{ top: 96 }} />
-        <div className="gx-fence right-0 w-[24%]" style={{ top: 96 }} />
-        <div className="absolute top-10 left-1 z-[1]"><TreeSprite px={4} /></div>
-        <div className="absolute top-[46px] right-1 z-[1]"><TreeSprite px={4} /></div>
-        <div className="absolute top-[150px] left-2 z-[1]"><BushSprite px={5} /></div>
-        <div className="absolute top-[156px] right-2 z-[1]"><BushSprite px={5} /></div>
+        <div className="gx-stall" aria-hidden="true">
+          <div className="gx-stall-back" />
+          <div className="gx-chef">
+            <CatSprite look={0} size={58} chef happy />
+          </div>
+          <div className="gx-shelf">
+            {FLAVORS.map((f) => (
+              <span key={f.name} className="-mt-[22px] h-[14px] w-[38px] rounded-t-full border-2 border-(--gx-shadow) border-b-0" style={{ background: f.color }} />
+            ))}
+          </div>
+          <div className="gx-awning" />
+          <span className="gx-sign">스쿱 타이쿤</span>
+        </div>
+        <div className="absolute top-14 left-1 z-[1]"><TreeSprite size={64} /></div>
+        <div className="absolute top-[150px] right-1 z-[1]"><TreeSprite size={58} /></div>
+        <div className="absolute top-[236px] left-3 z-[1]"><BushSprite size={56} /></div>
+        <div className="absolute top-[110px] right-3 z-[1]"><BushSprite size={46} /></div>
 
         <div aria-label="손님 줄">
           {shown.map((c, i) => (
@@ -201,44 +219,44 @@ export function DayScreen({
               key={c.id}
               className={`gx-cust ${i === 0 ? "front" : ""}`}
               style={{
-                left: `${50 - i * 6 + (i % 2 ? 3 : 0)}%`,
-                bottom: 4 + LANE_BOTTOM[i],
-                zIndex: 10 - i,
+                left: `${50 + (i % 2 ? 7 : -3)}%`,
+                top: LANE_TOP[i],
+                zIndex: 5 + i,
               }}
             >
-              <CustomerSprite look={c.look} px={Math.max(2.5, 6 - i * 0.7)} />
+              <CatSprite look={c.look} size={LANE_SIZE[i]} />
             </div>
           ))}
         </div>
 
         {waiting > 0 && (
-          <div className="absolute top-[30px] left-1.5 z-[5] border-2 border-border bg-card px-1.5 py-0.5 text-xs font-extrabold">
-            뒤에 {waiting}명 대기
+          <div className="gx-pill absolute top-2 left-2 z-[12] px-2.5 py-0.5 text-xs">
+            🐾 뒤에 {waiting}명 대기
           </div>
         )}
         <div
           role="status"
-          className={`absolute inset-x-2 top-[26px] z-[8] border-[3px] border-border bg-card p-1 text-center text-[13px] font-extrabold ${
+          className={`absolute inset-x-6 top-[124px] z-[20] rounded-2xl border-[3px] border-(--gx-shadow) bg-white px-2 py-1.5 text-center text-[13px] font-extrabold shadow-[0_3px_0_var(--gx-shadow)] ${
             toast ? "" : "hidden"
           } ${toast?.kind === "served" || toast?.kind === "served-fast" ? "text-(--gx-green)" : "text-destructive"}`}
         >
           {toast ? TOAST_TEXT[toast.kind](toast.amount) : ""}
         </div>
 
-        <div className="absolute right-2 bottom-2 z-[7] min-w-[76px] border-[3px] border-border bg-card/90 px-2 pt-1 pb-1.5 text-center">
+        <div className="absolute right-2 bottom-2 z-[15] min-w-[76px] rounded-2xl border-[3px] border-border bg-white/95 px-2 pt-1 pb-1.5 text-center">
           <small className="block text-[11px] font-extrabold text-muted-foreground">
             내 콘 <output aria-label="내 콘">{state.cone.length}/{front?.total ?? 0}</output>
           </small>
           <div className="mt-0.5 flex flex-col-reverse items-center">
-            <ConeSprite px={5} />
+            <ConeSprite size={30} />
             {state.cone.map((f, i) => (
-              <div key={i} className="-mb-[7px]"><ScoopSprite flavor={f} px={5} /></div>
+              <div key={i} className="-mb-[9px]"><ScoopSprite flavor={f} size={32} /></div>
             ))}
           </div>
         </div>
       </div>
 
-      <div className="gx-bar -mt-1.5" aria-hidden="true">
+      <div className="gx-bar" aria-hidden="true">
         <i
           style={{
             width: `${front ? Math.max(0, front.patience) : 0}%`,
@@ -248,14 +266,14 @@ export function DayScreen({
         />
       </div>
 
-      <div className="gx-counter sticky bottom-0 px-1.5 pt-2 pb-1.5">
-        <div className="mb-1.5 flex items-center justify-between text-xs font-extrabold text-card [text-shadow:1px_1px_0_var(--gx-shadow)]">
-          <span>🍨 주문표 순서대로 통을 눌러요</span>
+      <div className="gx-counter sticky bottom-2 px-2 pt-2 pb-2">
+        <div className="mb-1.5 flex items-center justify-between px-1 text-xs font-extrabold">
+          <span>🍦 주문 순서대로 통을 눌러요</span>
           <Button
             type="button"
             variant="secondary"
             onClick={() => dispatch({ type: "clear" })}
-            className="h-auto border-[3px] border-border px-2 py-0.5 text-xs font-extrabold shadow-[2px_2px_0_var(--gx-shadow)]"
+            className="h-auto rounded-xl border-2 border-(--gx-shadow) bg-white px-3 py-0.5 text-xs font-extrabold shadow-[0_2px_0_var(--gx-shadow)]"
           >
             비우기
           </Button>
@@ -267,9 +285,9 @@ export function DayScreen({
               type="button"
               aria-label={`${flavor.name} 통`}
               onClick={() => dispatch({ type: "scoop", flavor: i as FlavorIndex })}
-              className="flex touch-manipulation flex-col items-center gap-[3px] border-[3px] border-(--gx-shadow) bg-card px-0.5 pt-1.5 pb-1 text-[13px] font-extrabold shadow-[3px_3px_0_var(--gx-shadow)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0_var(--gx-shadow)]"
+              className="flex touch-manipulation flex-col items-center gap-0.5 rounded-2xl border-2 border-(--gx-shadow) bg-white px-0.5 pt-1.5 pb-1 text-[13px] font-extrabold shadow-[0_3px_0_var(--gx-shadow)] active:translate-y-0.5 active:shadow-[0_1px_0_var(--gx-shadow)]"
             >
-              <TubSprite flavor={i as FlavorIndex} px={5} />
+              <TubSprite flavor={i as FlavorIndex} size={80} />
               <span aria-hidden="true">{flavor.name}</span>
             </button>
           ))}

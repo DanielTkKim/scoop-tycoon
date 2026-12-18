@@ -51,7 +51,7 @@ export function Game({ rng = Math.random, startAt = FIRST_DAY }: { rng?: () => n
   };
 
   return (
-    <div className="gx min-h-dvh">
+    <div className={`gx min-h-dvh ${phase.name === "night" ? "gx-night" : ""}`}>
       <main className="mx-auto flex w-full max-w-[460px] flex-col px-3 py-4">
         {phase.name === "night" && (
           <NightScreen
