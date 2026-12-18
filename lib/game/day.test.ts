@@ -203,10 +203,10 @@ describe("스쿱 전달", () => {
     expect(clearCone(s).cone).toEqual([0]);
   });
 
-  test("명성은 0%와 100%를 넘지 않는다", () => {
+  test("명성은 0점 아래로 내려가지 않고, 위로는 한계 없이 오른다", () => {
     let hi = withQueue([customer(1, [1, 0, 0])], { reputation: 99.5 });
     hi = settleCone(addScoop(hi, 0));
-    expect(hi.reputation).toBe(100);
+    expect(hi.reputation).toBe(101);
     let lo = withQueue([customer(1, [1, 0, 0])], { reputation: 0.5 });
     lo = settleCone(addScoop(addScoop(lo, 1), 1));
     expect(lo.reputation).toBe(0);

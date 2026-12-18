@@ -147,7 +147,7 @@ export function DayScreen({
         </span>
         <span className="gx-pill">
           <HeartIcon />
-          <output aria-label="명성">{Math.round(state.reputation)}%</output>
+          <output aria-label="명성">{Math.round(state.reputation)}점</output>
         </span>
       </div>
 

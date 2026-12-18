@@ -48,7 +48,7 @@ test("맛 점수에 따른 예상 손님 수와 스쿱 가격을 보여 준다",
   render(<NightScreen onStartDay={() => {}} rng={() => 0} />);
   pickBest();
   fireEvent.click(screen.getByRole("button", { name: "만들기" }));
-  // 맛 45%: 기본 6명 + 명성 70%의 보너스 1명
+  // 맛 45%: 기본 6명 + 명성 70점의 보너스 1명
   expect(screen.getByText(/예상 손님/)).toHaveTextContent("7명");
   expect(screen.getByText(/스쿱 1개당/)).toHaveTextContent("1,250원");
 });

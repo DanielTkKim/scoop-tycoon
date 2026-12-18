@@ -55,7 +55,7 @@ test("통을 눌러 주문대로 담으면 전달되어 번 돈이 늘고 주문
 
   // 맛 점수 0%의 스쿱 가격은 800원
   expect(screen.getByLabelText("번 돈")).toHaveTextContent(`${(total * 800).toLocaleString("ko-KR")}원`);
-  expect(screen.getByLabelText("명성")).toHaveTextContent("72%");
+  expect(screen.getByLabelText("명성")).toHaveTextContent("72점");
 });
 
 test("주문과 다르게 담으면 실수로 명성이 떨어지고 같은 손님이 계속 기다린다", async () => {
@@ -70,7 +70,7 @@ test("주문과 다르게 담으면 실수로 명성이 떨어지고 같은 손�
   scoopOrder([other, ...order.slice(1)]);
   await advance(400);
 
-  expect(screen.getByLabelText("명성")).toHaveTextContent("69%");
+  expect(screen.getByLabelText("명성")).toHaveTextContent("69점");
   expect(screen.getByLabelText("번 돈")).toHaveTextContent("0원");
   expect(tickets()[0].getAttribute("aria-label")).toBe(firstLabel);
 });
@@ -82,7 +82,7 @@ test("비우기는 불이익 없이 담던 콘을 비운다", async () => {
   expect(screen.getByLabelText("내 콘")).toHaveTextContent(/^1\//);
   fireEvent.click(screen.getByRole("button", { name: "비우기" }));
   expect(screen.getByLabelText("내 콘")).toHaveTextContent(/^0\//);
-  expect(screen.getByLabelText("명성")).toHaveTextContent("70%");
+  expect(screen.getByLabelText("명성")).toHaveTextContent("70점");
 });
 
 test("아무도 받지 못하고 시간이 다 지나면 놓친 손님 수와 명성 하락이 결과로 넘어간다", async () => {
@@ -91,7 +91,7 @@ test("아무도 받지 못하고 시간이 다 지나면 놓친 손님 수와 �
   await advance(80_000);
 
   expect(onFinish).toHaveBeenCalledTimes(1);
-  // 맛 점수 0%, 명성 70%이면 손님 5명(기본 4명 + 명성 보너스 1명), 놓칠 때마다 명성 -3
+  // 맛 점수 0%, 명성 70점이면 손님 5명(기본 4명 + 명성 보너스 1명), 놓칠 때마다 명성 -3
   expect(onFinish).toHaveBeenCalledWith({
     money: 0,
     served: 0,
@@ -112,7 +112,7 @@ test("맛과 개수는 맞아도 순서가 다르면 실수다", async () => {
 
   scoopOrder([...order].reverse().every((f, i) => f === order[i]) ? [...order.slice(1), order[0]] : [...order].reverse());
   await advance(400);
-  expect(screen.getByLabelText("명성")).toHaveTextContent("69%");
+  expect(screen.getByLabelText("명성")).toHaveTextContent("69점");
   expect(screen.getByLabelText("번 돈")).toHaveTextContent("0원");
 });
 

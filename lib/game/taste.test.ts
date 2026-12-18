@@ -60,12 +60,13 @@ describe("날짜별 난이도", () => {
     expect(dayPlan(78, 10)).toEqual({ guests: 10, price: 1580 });
   });
 
-  test("명성이 높을수록 손님이 늘어난다 (50% 이하 +0, 70% +1, 90% 이상 +2)", () => {
+  test("명성이 높을수록 손님이 늘어난다 (50점 이하 +0, 70점 +1, 90점 이상 +2)", () => {
     expect(reputationGuests(40)).toBe(0);
     expect(reputationGuests(50)).toBe(0);
     expect(reputationGuests(70)).toBe(1);
     expect(reputationGuests(90)).toBe(2);
     expect(reputationGuests(100)).toBe(2);
+    expect(reputationGuests(500)).toBe(2);
     expect(dayPlan(78, 1, 90).guests).toBe(dayPlan(78, 1, 0).guests + 2);
   });
 
@@ -81,6 +82,8 @@ describe("날짜별 난이도", () => {
   test("날이 갈수록, 명성이 높을수록 손님이 도착하는 시간 폭이 짧아진다", () => {
     expect(spawnWindow(1, 0)).toBeCloseTo(34, 5);
     expect(spawnWindow(10, 0)).toBeLessThan(spawnWindow(1, 0));
+    // 명성이 100점을 넘어도 난이도는 더 오르지 않는다.
+    expect(spawnWindow(1, 300)).toBe(spawnWindow(1, 100));
     expect(spawnWindow(1, 100)).toBeLessThan(spawnWindow(1, 0));
     expect(spawnWindow(10, 100)).toBeGreaterThanOrEqual(20);
   });

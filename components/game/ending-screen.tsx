@@ -21,7 +21,7 @@ export function EndingScreen({
   const reputationOk = reputation >= TARGET_REPUTATION;
   const rows: [string, string, string, boolean][] = [
     ["보유 금액", `${money.toLocaleString("ko-KR")}원`, `목표 ${TARGET_MONEY.toLocaleString("ko-KR")}원`, moneyOk],
-    ["명성", `${reputation}%`, `목표 ${TARGET_REPUTATION}%`, reputationOk],
+    ["명성", `${reputation}점`, `목표 ${TARGET_REPUTATION}점`, reputationOk],
   ];
 
   return (

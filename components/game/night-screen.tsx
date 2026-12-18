@@ -33,7 +33,7 @@ function NightHud({ day, money, reputation }: { day: number; money: number; repu
       <span className="gx-pill">
         <HeartIcon />
         <span className="sr-only">명성</span>
-        <output aria-label="명성">{reputation}%</output>
+        <output aria-label="명성">{reputation}점</output>
       </span>
     </div>
   );

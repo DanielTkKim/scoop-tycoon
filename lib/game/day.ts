@@ -63,7 +63,8 @@ const REPUTATION_SLOW = 0.5;
 const REPUTATION_MISTAKE = 1;
 const REPUTATION_MISSED = 3;
 
-const clampReputation = (value: number) => Math.min(100, Math.max(0, value));
+/** 명성은 점수라서 위로는 한계가 없고, 0점 아래로만 내려가지 않는다. */
+const clampReputation = (value: number) => Math.max(0, value);
 
 export function createDay(input: {
   guests: number;

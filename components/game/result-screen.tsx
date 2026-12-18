@@ -54,16 +54,16 @@ export function ResultScreen({
       <div className="gx-panel p-3 text-center">
         <h3 className="mb-1 text-[13px] font-bold text-muted-foreground">명성</h3>
         <output aria-label="명성 변화" className="block text-3xl font-extrabold">
-          {summary.reputationFrom}% →{" "}
-          <span className={delta >= 0 ? "text-(--gx-green)" : "text-destructive"}>{summary.reputationTo}%</span>
+          {summary.reputationFrom}점 →{" "}
+          <span className={delta >= 0 ? "text-(--gx-green)" : "text-destructive"}>{summary.reputationTo}점</span>
         </output>
         <div className="gx-bar mt-1">
-          <i style={{ width: `${summary.reputationTo}%` }} />
+          <i style={{ width: `${Math.min(100, summary.reputationTo)}%` }} />
         </div>
         <p className="mt-2 rounded-xl border-2 border-dashed border-border bg-white px-3 py-1.5 text-xs leading-relaxed">
           {delta >= 0
-            ? `명성이 ${delta}% 올랐어요. 실수 없이 빠르게 전달할수록 더 올라요.`
-            : `명성이 ${-delta}% 떨어졌어요. 손님을 놓치면 크게 떨어져요.`}
+            ? `명성이 ${delta}점 올랐어요. 실수 없이 빠르게 전달할수록 더 올라요.`
+            : `명성이 ${-delta}점 떨어졌어요. 손님을 놓치면 크게 떨어져요.`}
         </p>
       </div>
 
