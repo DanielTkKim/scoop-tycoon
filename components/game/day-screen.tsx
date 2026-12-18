@@ -16,7 +16,7 @@ import {
   type DaySummary,
 } from "@/lib/game/day";
 import { FLAVORS, type FlavorIndex } from "@/lib/game/flavors";
-import { drainScale } from "@/lib/game/progress";
+import { drainScale, spawnWindow } from "@/lib/game/progress";
 import { dayPlan } from "@/lib/game/taste";
 import {
   BushSprite,
@@ -51,12 +51,9 @@ function reducer(state: DayState, action: Action): DayState {
   }
 }
 
+/** 처음 담는 스쿱(맨 아래)부터 차례로 읽어 준다. */
 const describeOrder = (c: Customer) =>
-  `${c.id}번 손님 주문: ` +
-  c.order
-    .map((n, i) => (n > 0 ? `${FLAVORS[i].name} ${n}개` : null))
-    .filter(Boolean)
-    .join(", ");
+  `${c.id}번 손님 주문: ${c.order.map((f) => FLAVORS[f].name).join(", ")} 순서대로`;
 
 const TOAST_TEXT = {
   served: (amount: number) => `+${amount.toLocaleString("ko-KR")}원  명성 +0.5`,
@@ -82,12 +79,14 @@ export function DayScreen({
   reputation?: number;
 }) {
   const [state, dispatch] = useReducer(reducer, undefined, () => {
-    const plan = dayPlan(taste, day);
+    const plan = dayPlan(taste, day, reputation);
     return createDay({
       guests: plan.guests,
       price: plan.price,
       reputation,
       drainScale: drainScale(day),
+      day,
+      window: spawnWindow(day, reputation),
       seed: seed ?? Math.floor(Math.random() * 2 ** 32),
     });
   });
@@ -149,22 +148,29 @@ export function DayScreen({
           <span>📋 주문표</span>
           <span>대기 {state.queue.length}장</span>
         </div>
-        <ol aria-label="주문표" className="flex h-[78px] items-start gap-1.5 overflow-hidden">
+        <ol aria-label="주문표" className="flex h-[96px] items-start gap-1.5 overflow-hidden">
           {shown.map((c, i) => (
             <li key={c.id} aria-label={describeOrder(c)} aria-current={i === 0 ? "true" : undefined} className="gx-ticket">
               <div className="mb-0.5 flex items-center gap-1" aria-hidden="true">
                 <CustomerSprite look={c.look} px={2} headOnly />
                 <b className="text-[10px] text-muted-foreground">#{c.id}</b>
               </div>
-              <div className="flex flex-col gap-px" aria-hidden="true">
-                {c.order.map((n, f) =>
-                  n > 0 ? (
-                    <span key={f} className="flex items-center gap-[3px] whitespace-nowrap">
-                      <i className="inline-block size-[9px] border border-(--gx-shadow)" style={{ background: FLAVORS[f].color }} />
-                      {i === 0 ? FLAVORS[f].name : ""}×{n}
+              <div className={`flex flex-wrap ${i === 0 ? "gap-[3px]" : "gap-[2px]"}`} aria-hidden="true">
+                {c.order.map((f, k) => {
+                  const done = i === 0 && k < state.cone.length;
+                  const next = i === 0 && k === state.cone.length;
+                  return (
+                    <span
+                      key={k}
+                      data-step={k + 1}
+                      data-state={done ? "done" : next ? "next" : "todo"}
+                      className={`gx-chip ${i === 0 ? "front" : ""}`}
+                      style={{ background: FLAVORS[f].color }}
+                    >
+                      {i === 0 ? FLAVORS[f].name[0] : ""}
                     </span>
-                  ) : null,
-                )}
+                  );
+                })}
               </div>
               <div className="mt-[3px] h-1 border border-border bg-muted" aria-hidden="true">
                 <i className="block h-full bg-(--gx-green)" style={{ width: `${Math.max(0, c.patience)}%` }} />
@@ -244,7 +250,7 @@ export function DayScreen({
 
       <div className="gx-counter sticky bottom-0 px-1.5 pt-2 pb-1.5">
         <div className="mb-1.5 flex items-center justify-between text-xs font-extrabold text-card [text-shadow:1px_1px_0_var(--gx-shadow)]">
-          <span>🍨 주문한 맛 통을 눌러요</span>
+          <span>🍨 주문표 순서대로 통을 눌러요</span>
           <Button
             type="button"
             variant="secondary"

@@ -258,3 +258,29 @@
   border: 3px solid var(--gx-shadow);
   box-shadow: 3px 3px 0 var(--gx-shadow);
 }
+
+.gx-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--gx-shadow);
+  font-size: 0;
+}
+.gx-chip.front {
+  width: 22px;
+  height: 22px;
+  border-width: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 1px 1px 0 var(--gx-shadow);
+}
+.gx-chip[data-state="done"] {
+  opacity: 0.3;
+}
+.gx-chip[data-state="next"] {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}

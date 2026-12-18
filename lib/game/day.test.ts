@@ -11,12 +11,14 @@ import {
   type Customer,
   type DayState,
 } from "./day";
-import type { Counts } from "./flavors";
+import type { Counts, FlavorIndex } from "./flavors";
 
 const base = () => createDay({ guests: 3, price: 1000, reputation: 70, seed: 7 });
 
-function customer(id: number, order: Counts, patience = 100): Customer {
-  return { id, look: 0, order, total: order[0] + order[1] + order[2], patience };
+/** 맛별 개수(counts)를 0번 맛부터 차례로 늘어놓은 주문 순서로 바꿔 손님을 만든다. */
+function customer(id: number, counts: Counts, patience = 100): Customer {
+  const order = counts.flatMap((n, flavor) => Array<FlavorIndex>(n).fill(flavor as FlavorIndex));
+  return { id, look: 0, order, total: order.length, patience };
 }
 
 function withQueue(queue: Customer[], patch: Partial<DayState> = {}): DayState {
@@ -32,8 +34,14 @@ describe("하루 진행", () => {
     expect(after.time).toBeCloseTo(39.9, 5);
   });
 
-  test("주문은 스쿱 1~3개이고 맛이 섞일 수 있다", () => {
-    let s = createDay({ guests: 16, price: 1000, reputation: 70, seed: 3 });
+  test.each([
+    [1, 1, 3],
+    [3, 2, 4],
+    [5, 3, 5],
+    [7, 4, 6],
+    [10, 4, 6],
+  ])("%i일차 주문은 스쿱 %i~%i개이고 맛이 섞일 수 있다", (day, min, max) => {
+    let s = createDay({ guests: 30, price: 1000, reputation: 70, seed: 3, day });
     const totals = new Set<number>();
     let mixed = false;
     for (let i = 0; i < 400; i++) {
@@ -42,12 +50,21 @@ describe("하루 진행", () => {
     }
     for (const c of s.queue) {
       totals.add(c.total);
-      expect(c.total).toBe(c.order[0] + c.order[1] + c.order[2]);
-      if (c.order.filter((n) => n > 0).length > 1) mixed = true;
+      expect(c.order).toHaveLength(c.total);
+      if (new Set(c.order).size > 1) mixed = true;
     }
-    expect([...totals].every((t) => t >= 1 && t <= 3)).toBe(true);
+    expect([...totals].every((t) => t >= min && t <= max)).toBe(true);
     expect(totals.size).toBeGreaterThan(1);
     expect(mixed).toBe(true);
+  });
+
+  test("손님이 도착하는 시간 폭이 짧으면 같은 시각에 더 많이 도착한다", () => {
+    const at = (window: number) => {
+      let s = createDay({ guests: 10, price: 1000, reputation: 70, seed: 1, window });
+      for (let i = 0; i < 100; i++) s = { ...tickDay(s, 0.1), queue: [] };
+      return s.spawned;
+    };
+    expect(at(20)).toBeGreaterThan(at(34));
   });
 
   test("손님은 시간에 걸쳐 나눠 도착하고, 하루가 끝나면 정해진 인원이 모두 왔다", () => {
@@ -59,10 +76,15 @@ describe("하루 진행", () => {
     expect(s.time).toBe(0);
   });
 
-  test("맨 앞 손님의 인내심은 초당 14%, 뒤 손님은 9% 줄어든다", () => {
+  test("스쿱 1개짜리 주문이면 맨 앞 손님의 인내심은 초당 약 15.4%, 뒤 손님은 약 9.9% 줄어든다", () => {
     const s = tickDay(withQueue([customer(1, [1, 0, 0]), customer(2, [0, 1, 0])], { spawned: 3 }), 1);
-    expect(s.queue[0].patience).toBeCloseTo(86, 5);
-    expect(s.queue[1].patience).toBeCloseTo(91, 5);
+    expect(s.queue[0].patience).toBeCloseTo(100 - 100 / 6.5, 5);
+    expect(s.queue[1].patience).toBeCloseTo(100 - ((100 / 6.5) * 9) / 14, 5);
+  });
+
+  test("큰 주문일수록 인내심이 천천히 닳는다", () => {
+    const s = tickDay(withQueue([customer(1, [3, 3, 0])], { spawned: 3 }), 1);
+    expect(s.queue[0].patience).toBeCloseTo(100 - 100 / 14, 5);
   });
 
   test("인내심 닳는 속도 배율을 주면 앞·뒤 손님 모두 그만큼 빨리 닳는다", () => {
@@ -71,8 +93,8 @@ describe("하루 진행", () => {
       { ...start, time: 30, spawned: 3, queue: [customer(1, [1, 0, 0]), customer(2, [0, 1, 0])] },
       1,
     );
-    expect(s.queue[0].patience).toBeCloseTo(79, 5);
-    expect(s.queue[1].patience).toBeCloseTo(86.5, 5);
+    expect(s.queue[0].patience).toBeCloseTo(100 - (100 / 6.5) * 1.5, 5);
+    expect(s.queue[1].patience).toBeCloseTo(100 - ((100 / 6.5) * 9 * 1.5) / 14, 5);
   });
 
   test("영업 시간이 끝나면 새 손님이 오지 않는다", () => {
@@ -102,7 +124,7 @@ describe("스쿱 전달", () => {
     expect(s.awaiting).toBe(true);
   });
 
-  test("맛별 개수가 맞으면 성공한다. 빠르면 돈 +, 명성 +1.5", () => {
+  test("주문한 순서대로 담으면 성공한다. 빠르면 돈 +, 명성 +1.5", () => {
     let s = withQueue([customer(1, [1, 0, 1]), customer(2, [0, 1, 0])]);
     s = addScoop(s, 0);
     s = addScoop(s, 2);
@@ -116,10 +138,21 @@ describe("스쿱 전달", () => {
     expect(s.event?.kind).toBe("served-fast");
   });
 
-  test("담는 순서는 상관없다", () => {
+  test("맛과 개수가 맞아도 순서가 다르면 실수다", () => {
     let s = withQueue([customer(1, [1, 0, 1])]);
     s = settleCone(addScoop(addScoop(s, 2), 0));
+    expect(s.served).toBe(0);
+    expect(s.mistakes).toBe(1);
+    expect(s.event?.kind).toBe("mistake");
+  });
+
+  test("여러 맛이 섞인 긴 주문도 순서대로 담으면 성공한다", () => {
+    const long: Customer = { id: 1, look: 0, order: [2, 0, 1, 1, 0, 2], total: 6, patience: 100 };
+    let s = withQueue([long]);
+    for (const flavor of long.order) s = addScoop(s, flavor);
+    s = settleCone(s);
     expect(s.served).toBe(1);
+    expect(s.money).toBe(6000);
   });
 
   test("같은 맛 여러 개 주문도 개수만 맞으면 성공한다", () => {

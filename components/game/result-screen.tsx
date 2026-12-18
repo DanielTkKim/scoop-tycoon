@@ -8,6 +8,7 @@ export function ResultScreen({
   summary,
   onRestart,
   onNextDay,
+  final = false,
   day = 1,
   totalMoney = summary.money,
 }: {
@@ -15,6 +16,8 @@ export function ResultScreen({
   summary: DaySummary;
   onRestart: () => void;
   onNextDay?: () => void;
+  /** 마지막 날이면 다음 날 대신 최종 결과로 넘어간다. */
+  final?: boolean;
   day?: number;
   totalMoney?: number;
 }) {
@@ -70,7 +73,7 @@ export function ResultScreen({
           onClick={onNextDay}
           className="h-12 border-[3px] border-(--gx-shadow) bg-(--gx-gold) text-[15px] font-extrabold text-foreground shadow-[3px_3px_0_var(--gx-shadow)] hover:bg-(--gx-gold)/90"
         >
-          다음 날로 ({day + 1}일차)
+          {final ? "최종 결과 보기" : `다음 날로 (${day + 1}일차)`}
         </Button>
       )}
       <Button

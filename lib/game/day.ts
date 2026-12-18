@@ -1,4 +1,5 @@
-import type { Counts, FlavorIndex } from "./flavors";
+import type { FlavorIndex } from "./flavors";
+import { orderSizeRange } from "./progress";
 import { nextRandom } from "./rng";
 
 export const DAY_SECONDS = 40;
@@ -7,7 +8,8 @@ export const START_REPUTATION = 70;
 export type Customer = {
   id: number;
   look: number;
-  order: Counts;
+  /** 담아야 하는 맛 순서. 처음 담는 스쿱(맨 아래)부터 차례로. */
+  order: FlavorIndex[];
   total: number;
   patience: number;
 };
@@ -35,6 +37,8 @@ export type DayState = {
   reputation: number;
   seed: number;
   drainScale: number;
+  day: number;
+  window: number;
   done: boolean;
   event: DayEvent | null;
 };
@@ -49,9 +53,10 @@ export type DaySummary = {
 };
 
 const SPAWN_WINDOW = 34;
+const PATIENCE_BASE = 5;
+const PATIENCE_PER_SCOOP = 1.5;
+const QUEUE_DRAIN_RATIO = 9 / 14;
 const LOOKS = 5;
-const FRONT_DRAIN = 14;
-const QUEUE_DRAIN = 9;
 const FAST_PATIENCE = 50;
 const REPUTATION_FAST = 1.5;
 const REPUTATION_SLOW = 0.5;
@@ -66,6 +71,8 @@ export function createDay(input: {
   reputation: number;
   seed: number;
   drainScale?: number;
+  day?: number;
+  window?: number;
 }): DayState {
   return {
     time: DAY_SECONDS,
@@ -84,6 +91,8 @@ export function createDay(input: {
     reputation: input.reputation,
     seed: input.seed,
     drainScale: input.drainScale ?? 1,
+    day: input.day ?? 1,
+    window: input.window ?? SPAWN_WINDOW,
     done: false,
     event: null,
   };
@@ -100,9 +109,10 @@ function spawnCustomer(s: DayState): DayState {
     seed = next;
     return value;
   };
-  const total = 1 + Math.floor(draw() * 3);
-  const order: Counts = [0, 0, 0];
-  for (let i = 0; i < total; i++) order[Math.floor(draw() * 3)]++;
+  const [minSize, maxSize] = orderSizeRange(s.day);
+  const total = minSize + Math.floor(draw() * (maxSize - minSize + 1));
+  const order: FlavorIndex[] = [];
+  for (let i = 0; i < total; i++) order.push(Math.floor(draw() * 3) as FlavorIndex);
   const look = Math.floor(draw() * LOOKS);
   const customer: Customer = { id: s.nextId, look, order, total, patience: 100 };
   return {
@@ -114,13 +124,18 @@ function spawnCustomer(s: DayState): DayState {
   };
 }
 
+/** 맨 앞에서 기다릴 때 초당 닳는 인내심(%). 큰 주문일수록 천천히 닳는다. */
+export function frontDrain(total: number): number {
+  return 100 / (PATIENCE_BASE + PATIENCE_PER_SCOOP * total);
+}
+
 export function tickDay(state: DayState, dt: number): DayState {
   if (state.done) return state;
   let s: DayState = { ...state, time: Math.max(0, +(state.time - dt).toFixed(3)) };
 
   if (s.time > 0) {
     const elapsed = DAY_SECONDS - s.time;
-    while (s.spawned < s.guests && elapsed >= (s.spawned * SPAWN_WINDOW) / s.guests) {
+    while (s.spawned < s.guests && elapsed >= (s.spawned * s.window) / s.guests) {
       s = spawnCustomer(s);
     }
   }
@@ -128,7 +143,7 @@ export function tickDay(state: DayState, dt: number): DayState {
   const frontId = s.queue[0]?.id;
   const drained = s.queue.map((c, i) => ({
     ...c,
-    patience: c.patience - (i === 0 ? FRONT_DRAIN : QUEUE_DRAIN) * s.drainScale * dt,
+    patience: c.patience - frontDrain(c.total) * (i === 0 ? 1 : QUEUE_DRAIN_RATIO) * s.drainScale * dt,
   }));
   const left = drained.filter((c) => c.patience <= 1e-9);
   if (left.length > 0) {
@@ -166,9 +181,7 @@ export function settleCone(s: DayState): DayState {
   const front = s.queue[0];
   if (!s.awaiting || !front) return { ...s, awaiting: false, cone: [] };
 
-  const have: Counts = [0, 0, 0];
-  for (const flavor of s.cone) have[flavor]++;
-  const correct = have.every((n, i) => n === front.order[i]);
+  const correct = s.cone.every((flavor, i) => flavor === front.order[i]);
 
   if (!correct) {
     return withEvent(

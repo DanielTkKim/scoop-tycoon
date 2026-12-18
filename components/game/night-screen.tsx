@@ -3,13 +3,20 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { INGREDIENT_GROUPS } from "@/lib/game/ingredients";
 import { START_REPUTATION } from "@/lib/game/day";
-import { INGREDIENT_PRICE } from "@/lib/game/ingredients";
+import {
+  availableItems,
+  INGREDIENT_GROUPS,
+  INGREDIENT_PRICE,
+  UNLOCK_PRICE,
+  type Ingredient,
+} from "@/lib/game/ingredients";
+import { IngredientIcon } from "./ingredient-icon";
 import { brewCost, MIN_BREW_COST, START_MONEY } from "@/lib/game/progress";
 import { averageQuality, dayPlan, rollTaste, tasteRange } from "@/lib/game/taste";
 
-const STARS = ["★☆☆", "★★☆", "★★★"];
+const stars = (quality: number) => "★".repeat(quality) + "☆".repeat(5 - quality);
+const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
 export function NightScreen({
   onStartDay,
@@ -18,6 +25,8 @@ export function NightScreen({
   money = START_MONEY,
   reputation = START_REPUTATION,
   onRestart,
+  owned = [],
+  onBuy,
 }: {
   onStartDay: (score: number, cost: number) => void;
   rng?: () => number;
@@ -25,11 +34,18 @@ export function NightScreen({
   money?: number;
   reputation?: number;
   onRestart?: () => void;
+  /** 상점에서 산 재료의 id들 */
+  owned?: readonly string[];
+  onBuy?: (item: Ingredient) => void;
 }) {
-  const [picks, setPicks] = useState<Record<string, number>>({});
+  const [picks, setPicks] = useState<Record<string, string>>({});
   const [score, setScore] = useState<number | null>(null);
+  const [shopOpen, setShopOpen] = useState(false);
 
-  const qualities = INGREDIENT_GROUPS.flatMap((g) => (g.id in picks ? [g.items[picks[g.id]].quality] : []));
+  const qualities = INGREDIENT_GROUPS.flatMap((g) => {
+    const item = availableItems(g, owned).find((i) => i.id === picks[g.id]);
+    return item ? [item.quality] : [];
+  });
   const ready = qualities.length === INGREDIENT_GROUPS.length;
   const cost = brewCost(qualities);
   const brewed = score !== null;
@@ -37,7 +53,7 @@ export function NightScreen({
   const broke = !brewed && money < MIN_BREW_COST;
   const short = ready && !brewed && cost > money;
   const average = ready ? averageQuality(qualities) : 0;
-  const plan = score === null ? null : dayPlan(score, day);
+  const plan = score === null ? null : dayPlan(score, day, reputation);
 
   let hint = "재료를 3가지 모두 고르세요. 재료 품질이 높을수록 높은 맛 점수가 나올 확률이 커져요.";
   if (broke) {
@@ -51,6 +67,12 @@ export function NightScreen({
     hint = `평균 품질 ★${average.toFixed(1)} → 맛 점수는 대략 ${low}~${high}% 사이에서 랜덤으로 정해져요.`;
   }
 
+  if (shopOpen) {
+    return (
+      <ShopPanel money={money} owned={owned} onBuy={onBuy} onClose={() => setShopOpen(false)} day={day} reputation={reputation} />
+    );
+  }
+
   return (
     <section className="flex flex-col gap-3" aria-labelledby="night-title">
       <div className="gx-panel flex justify-between gap-2 px-2.5 py-2 text-[13px] font-bold">
@@ -62,9 +84,20 @@ export function NightScreen({
           명성 <output aria-label="명성" className="font-bold text-(--gx-green)">{reputation}%</output>
         </span>
       </div>
-      <h2 id="night-title" className="text-lg font-extrabold [text-shadow:2px_2px_0_#fff6dc]">
-        오늘의 아이스크림 만들기
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="night-title" className="text-lg font-extrabold [text-shadow:2px_2px_0_#fff6dc]">
+          오늘의 아이스크림 만들기
+        </h2>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={brewed}
+          onClick={() => setShopOpen(true)}
+          className="h-auto border-[3px] border-border px-2.5 py-1 text-[13px] font-extrabold shadow-[2px_2px_0_var(--gx-shadow)]"
+        >
+          🏪 상점
+        </Button>
+      </div>
 
       {INGREDIENT_GROUPS.map((group) => (
         <fieldset key={group.id} className="gx-panel p-2.5">
@@ -73,21 +106,20 @@ export function NightScreen({
             {group.title}
           </h3>
           <div className="grid grid-cols-3 gap-2">
-            {group.items.map((item, index) => (
+            {availableItems(group, owned).map((item) => (
               <Button
-                key={item.name}
+                key={item.id}
                 type="button"
                 variant="secondary"
-                aria-pressed={picks[group.id] === index}
+                aria-pressed={picks[group.id] === item.id}
                 disabled={score !== null}
-                onClick={() => setPicks((p) => ({ ...p, [group.id]: index }))}
+                onClick={() => setPicks((p) => ({ ...p, [group.id]: item.id }))}
                 className="h-auto flex-col gap-0 border-[3px] border-border py-2 text-[13px] font-bold whitespace-normal aria-pressed:border-(--gx-green) aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-(--gx-green) disabled:opacity-60"
               >
+                <IngredientIcon id={item.id} px={4} />
                 {item.name}
-                <small className="tracking-widest text-(--gx-gold-text)">{STARS[item.quality - 1]}</small>
-                <small className="text-[11px] font-bold text-muted-foreground">
-                  {INGREDIENT_PRICE[item.quality].toLocaleString("ko-KR")}원
-                </small>
+                <small className="text-[11px] tracking-tight text-(--gx-gold-text)">{stars(item.quality)}</small>
+                <small className="text-[11px] font-bold text-muted-foreground">{won(INGREDIENT_PRICE[item.quality])}</small>
               </Button>
             ))}
           </div>
@@ -159,6 +191,85 @@ export function NightScreen({
           ☀ 영업 시작
         </Button>
       )}
+    </section>
+  );
+}
+
+/** 상점: ★4~5 재료를 한 번 사면 그 뒤로 계속 쓸 수 있다. */
+function ShopPanel({
+  money,
+  owned,
+  onBuy,
+  onClose,
+  day,
+  reputation,
+}: {
+  money: number;
+  owned: readonly string[];
+  onBuy?: (item: Ingredient) => void;
+  onClose: () => void;
+  day: number;
+  reputation: number;
+}) {
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="shop-title">
+      <div className="gx-panel flex justify-between gap-2 px-2.5 py-2 text-[13px] font-bold">
+        <span>🌙 {day}일차 밤</span>
+        <span>
+          보유 <output aria-label="보유 금액">{won(money)}</output>
+        </span>
+        <span>
+          명성 <output aria-label="명성" className="font-bold text-(--gx-green)">{reputation}%</output>
+        </span>
+      </div>
+      <h2 id="shop-title" className="text-lg font-extrabold [text-shadow:2px_2px_0_#fff6dc]">
+        🏪 재료 상점
+      </h2>
+      <p className="border-2 border-border bg-card/90 px-2 py-1.5 text-xs leading-relaxed">
+        비싼 재료를 한 번 사 두면 그 뒤로 계속 쓸 수 있어요. 쓸 때마다 재료비는 따로 들고, 사고 나서 가장 싼 재료비({won(MIN_BREW_COST)})는 남아 있어야 해요.
+      </p>
+      {INGREDIENT_GROUPS.map((group) => (
+        <div key={group.id} className="gx-panel p-2.5">
+          <h3 className="mb-2 text-[13px] font-bold text-muted-foreground">{group.title}</h3>
+          <ul className="flex flex-col gap-2">
+            {group.premium.map((item) => {
+              const have = owned.includes(item.id);
+              const price = UNLOCK_PRICE[item.quality as 4 | 5];
+              const lacking = !have && money - price < MIN_BREW_COST;
+              return (
+                <li key={item.id} className="flex items-center gap-2 border-2 border-border bg-card px-2 py-1.5">
+                  <IngredientIcon id={item.id} px={4} />
+                  <div className="flex-1 text-[13px] font-bold leading-tight">
+                    {item.name}
+                    <small className="block text-[11px] tracking-tight text-(--gx-gold-text)">{stars(item.quality)}</small>
+                    <small className="block text-[11px] text-muted-foreground">
+                      쓸 때마다 재료비 {won(INGREDIENT_PRICE[item.quality])}
+                    </small>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={have || lacking}
+                    aria-label={have ? `${item.name} 보유 중` : `${item.name} 구매 ${won(price)}`}
+                    onClick={() => onBuy?.(item)}
+                    className="h-auto min-w-[84px] flex-col gap-0 border-[3px] border-border px-2 py-1 text-xs font-extrabold shadow-[2px_2px_0_var(--gx-shadow)]"
+                  >
+                    {have ? "보유 중" : "구매"}
+                    {!have && <small className={lacking ? "text-destructive" : ""}>{won(price)}</small>}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+      <Button
+        type="button"
+        onClick={onClose}
+        className="h-12 border-[3px] border-(--gx-shadow) text-[15px] font-extrabold shadow-[3px_3px_0_var(--gx-shadow)]"
+      >
+        상점 닫기
+      </Button>
     </section>
   );
 }
