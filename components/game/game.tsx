@@ -7,6 +7,7 @@ import { UNLOCK_PRICE, type Ingredient } from "@/lib/game/ingredients";
 import { MIN_BREW_COST, START_MONEY, TOTAL_DAYS } from "@/lib/game/progress";
 import { DayScreen } from "./day-screen";
 import { EndingScreen } from "./ending-screen";
+import { MusicToggle } from "./music-toggle";
 import { NightScreen } from "./night-screen";
 import { ResultScreen } from "./result-screen";
 
@@ -52,7 +53,11 @@ export function Game({ rng = Math.random, startAt = FIRST_DAY }: { rng?: () => n
 
   return (
     <div className={`gx min-h-dvh ${phase.name === "night" ? "gx-night" : ""}`}>
-      <main className="mx-auto flex w-full max-w-[460px] flex-col px-3 py-4">
+      <main className="mx-auto flex w-full max-w-[460px] flex-col px-3 py-3">
+        <div className="mb-2 flex justify-end">
+          {/* 낮 영업에는 발랄한 마림바, 그 밖(밤·결과·엔딩)에는 오르골 자장가 */}
+          <MusicToggle track={phase.name === "day" ? "day" : "night"} />
+        </div>
         {phase.name === "night" && (
           <NightScreen
             key={round}
