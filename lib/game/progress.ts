@@ -2,13 +2,13 @@ import { INGREDIENT_PRICE, type Quality } from "./ingredients";
 
 export const TOTAL_DAYS = 10;
 /** 마지막 날 끝에 이 금액 이상 갖고 있어야 한다. */
-export const TARGET_MONEY = 200000;
+export const TARGET_MONEY = 250000;
 /** 마지막 날 끝에 이 명성(%) 이상이어야 한다. */
 export const TARGET_REPUTATION = 90;
 
-/** 날이 갈수록 손님 인내심이 닳는 속도: 1일차 1배, 날마다 0.1배씩 빨라진다. */
+/** 날이 갈수록 손님 인내심이 닳는 속도: 1일차 1배, 날마다 0.06배씩 빨라진다. */
 export function drainScale(day: number): number {
-  return 1 + 0.1 * (day - 1);
+  return 1 + 0.06 * (day - 1);
 }
 
 /** 한 주문의 스쿱 수 범위. 1~2일차 1~3개 → 3~4일차 2~4개 → 5~6일차 3~5개 → 7일차부터 4~6개. */

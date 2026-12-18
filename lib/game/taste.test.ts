@@ -89,10 +89,10 @@ describe("날짜별 난이도", () => {
     expect(dayPlan(78)).toEqual(dayPlan(78, 1));
   });
 
-  test("인내심이 닳는 속도는 1일차 1배에서 날마다 0.1배씩 빨라진다", () => {
+  test("인내심이 닳는 속도는 1일차 1배에서 날마다 0.06배씩 빨라진다", () => {
     expect(drainScale(1)).toBe(1);
-    expect(drainScale(2)).toBeCloseTo(1.1, 5);
-    expect(drainScale(3)).toBeCloseTo(1.2, 5);
-    expect(drainScale(11)).toBeCloseTo(2, 5);
+    expect(drainScale(2)).toBeCloseTo(1.06, 5);
+    expect(drainScale(3)).toBeCloseTo(1.12, 5);
+    expect(drainScale(11)).toBeCloseTo(1.6, 5);
   });
 });

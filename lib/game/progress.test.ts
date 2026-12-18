@@ -21,8 +21,8 @@ test("상점 재료 가격: ★4 4,000원, ★5 8,000원", () => {
   expect(brewCost([5, 5, 5])).toBe(24000);
 });
 
-test("게임은 10일이고, 마지막 날 끝에 명성 90% 이상과 200,000원 이상이어야 이긴다", () => {
+test("게임은 10일이고, 마지막 날 끝에 명성 90% 이상과 250,000원 이상이어야 이긴다", () => {
   expect(TOTAL_DAYS).toBe(10);
   expect(TARGET_REPUTATION).toBe(90);
-  expect(TARGET_MONEY).toBe(200000);
+  expect(TARGET_MONEY).toBe(250000);
 });
