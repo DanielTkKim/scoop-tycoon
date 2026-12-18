@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { drainScale, orderSizeRange, reputationGuests, spawnWindow } from "./progress";
+import { drainScale, MIN_SPAWN_WINDOW, orderSizeRange, reputationGuests, spawnWindow } from "./progress";
 import { averageQuality, dayPlan, rollTaste, tasteRange } from "./taste";
 
 describe("맛 점수", () => {
@@ -60,14 +60,15 @@ describe("날짜별 난이도", () => {
     expect(dayPlan(78, 10)).toEqual({ guests: 10, price: 1580 });
   });
 
-  test("명성이 높을수록 손님이 늘어난다 (50점 이하 +0, 70점 +1, 90점 이상 +2)", () => {
+  test("명성이 높을수록 손님이 늘어난다 (50점 이하 +0, 15점마다 +1, 상한 없음)", () => {
     expect(reputationGuests(40)).toBe(0);
-    expect(reputationGuests(50)).toBe(0);
+    expect(reputationGuests(64)).toBe(0);
+    expect(reputationGuests(65)).toBe(1);
     expect(reputationGuests(70)).toBe(1);
-    expect(reputationGuests(90)).toBe(2);
-    expect(reputationGuests(100)).toBe(2);
-    expect(reputationGuests(500)).toBe(2);
-    expect(dayPlan(78, 1, 90).guests).toBe(dayPlan(78, 1, 0).guests + 2);
+    expect(reputationGuests(80)).toBe(2);
+    expect(reputationGuests(95)).toBe(3);
+    expect(reputationGuests(200)).toBe(10);
+    expect(dayPlan(78, 1, 95).guests).toBe(dayPlan(78, 1, 0).guests + 3);
   });
 
   test("날이 갈수록 주문이 커진다: 최대 3 → 4 → 5 → 6개, 최소는 최대보다 2 작다", () => {
@@ -82,10 +83,11 @@ describe("날짜별 난이도", () => {
   test("날이 갈수록, 명성이 높을수록 손님이 도착하는 시간 폭이 짧아진다", () => {
     expect(spawnWindow(1, 0)).toBeCloseTo(34, 5);
     expect(spawnWindow(10, 0)).toBeLessThan(spawnWindow(1, 0));
-    // 명성이 100점을 넘어도 난이도는 더 오르지 않는다.
-    expect(spawnWindow(1, 300)).toBe(spawnWindow(1, 100));
-    expect(spawnWindow(1, 100)).toBeLessThan(spawnWindow(1, 0));
-    expect(spawnWindow(10, 100)).toBeGreaterThanOrEqual(20);
+    // 명성이 오를수록 더 빨리 몰리고, 그 폭은 무한히 줄지 않는다.
+    expect(spawnWindow(1, 50)).toBe(spawnWindow(1, 0));
+    expect(spawnWindow(1, 100)).toBeCloseTo(28, 5);
+    expect(spawnWindow(1, 150)).toBeLessThan(spawnWindow(1, 100));
+    expect(spawnWindow(10, 500)).toBe(MIN_SPAWN_WINDOW);
   });
 
   test("날짜를 주지 않으면 1일차로 본다", () => {
